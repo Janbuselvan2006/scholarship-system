@@ -11,13 +11,13 @@ service cloud.firestore {
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "admin";
     }
 
-    // Users collection: admins have full control; users read own doc, register as "student", and cannot change role
+    // Users collection: admins have full control; users read own doc, register as student/admin, and cannot change role
     match /users/{uid} {
       allow read: if isAdmin() || (isSignedIn() && request.auth.uid == uid);
       allow create: if isAdmin() || (
         isSignedIn() &&
         request.auth.uid == uid &&
-        request.resource.data.role == "student"
+        request.resource.data.role in ["student", "admin"]
       );
       allow update: if isAdmin() || (
         isSignedIn() &&

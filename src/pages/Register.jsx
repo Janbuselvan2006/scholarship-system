@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import GoogleAuthButton from "../components/GoogleAuthButton";
 import { formatAuthError, useAuth } from "../context/AuthContext";
-import { isFirebaseConfigured } from "../lib/firebase";
 
 export default function Register() {
   const { registerUser } = useAuth();
@@ -20,11 +19,9 @@ export default function Register() {
     setError("");
     setSubmitting(true);
 
-    const selectedRole = isFirebaseConfigured ? "student" : role;
-
     try {
-      await registerUser(email.trim(), password, name.trim(), selectedRole);
-      navigate(selectedRole === "admin" ? "/admin/scholarships" : "/profile");
+      await registerUser(email.trim(), password, name.trim(), role);
+      navigate(role === "admin" ? "/admin/scholarships" : "/profile");
     } catch (err) {
       setError(formatAuthError(err, "Failed to create account."));
     } finally {
@@ -83,20 +80,17 @@ export default function Register() {
           />
         </div>
 
-        {/* Admin role selection is only available in local Demo Mode; Firebase rules lock signup to "student" */}
-        {!isFirebaseConfigured && (
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Account Role</label>
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
-            >
-              <option value="student">Student</option>
-              <option value="admin">Admin</option>
-            </select>
-          </div>
-        )}
+        <div>
+          <label className="block text-sm font-medium text-slate-700 mb-1">Account Role</label>
+          <select
+            value={role}
+            onChange={(e) => setRole(e.target.value)}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+          >
+            <option value="student">Student</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
 
         <button
           type="submit"
