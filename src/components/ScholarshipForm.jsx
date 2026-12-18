@@ -312,7 +312,7 @@ export default function ScholarshipForm({ initialData, onSave, onCancel, saving 
         <button
           type="submit"
           disabled={saving}
-          className="px-4 py-2 rounded-lg bg-blue-900 hover:bg-blue-950 text-white text-sm font-medium disabled:opacity-60"
+          className="px-4 py-2 rounded-lg bg-brand-indigo hover:bg-brand-indigoDark text-white text-sm font-medium disabled:opacity-60"
         >
           {saving ? "Saving..." : initialData ? "Update Scholarship" : "Create Scholarship"}
         </button>

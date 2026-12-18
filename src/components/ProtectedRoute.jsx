@@ -30,7 +30,7 @@ export default function ProtectedRoute({ children, allowedRole }) {
 
   // Redirect to the user's own home route if their role does not match
   if (allowedRole && profile.role !== allowedRole) {
-    const fallback = profile.role === "admin" ? "/admin/scholarships" : "/scholarships";
+    const fallback = profile.role === "admin" ? "/admin/scholarships" : "/dashboard";
     return <Navigate to={fallback} replace />;
   }
 

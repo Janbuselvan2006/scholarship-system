@@ -1,3 +1,74 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@keyframes pageFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-transition {
+  animation: pageFadeIn 0.22s ease-out both;
+}
+
+@keyframes float3dSlow {
+  0%,
+  100% {
+    transform: perspective(900px) translate3d(0, 0, 0) rotateX(10deg) rotateY(-12deg) rotateZ(0deg);
+  }
+  50% {
+    transform: perspective(900px) translate3d(0, -16px, 24px) rotateX(18deg) rotateY(10deg) rotateZ(4deg);
+  }
+}
+
+@keyframes float3dReverse {
+  0%,
+  100% {
+    transform: perspective(900px) translate3d(0, 0, 0) rotateX(-8deg) rotateY(14deg) rotateZ(0deg);
+  }
+  50% {
+    transform: perspective(900px) translate3d(0, 14px, 20px) rotateX(10deg) rotateY(-10deg) rotateZ(-4deg);
+  }
+}
+
+.animate-float-3d {
+  animation: float3dSlow 9s ease-in-out infinite;
+  transform-style: preserve-3d;
+}
+
+.animate-float-3d-reverse {
+  animation: float3dReverse 11s ease-in-out infinite;
+  transform-style: preserve-3d;
+}
+
+@keyframes rotate3dHat {
+  0% {
+    transform: perspective(900px) translateY(0px) rotateX(16deg) rotateY(0deg) rotateZ(-4deg);
+  }
+  50% {
+    transform: perspective(900px) translateY(-14px) rotateX(22deg) rotateY(180deg) rotateZ(4deg);
+  }
+  100% {
+    transform: perspective(900px) translateY(0px) rotateX(16deg) rotateY(360deg) rotateZ(-4deg);
+  }
+}
+
+.animate-rotate-hat-3d {
+  animation: rotate3dHat 12s linear infinite;
+  transform-style: preserve-3d;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-transition,
+  .animate-float-3d,
+  .animate-float-3d-reverse,
+  .animate-rotate-hat-3d {
+    animation: none !important;
+  }
+}

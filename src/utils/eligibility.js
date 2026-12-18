@@ -156,3 +156,48 @@ export function getRecommendedScholarships(profile, scholarships) {
 
   return scored.sort((a, b) => b.matchScore - a.matchScore);
 }
+
+/**
+ * Calculates student profile completion percentage across key profile fields.
+ */
+export function getProfileCompletion(profile) {
+  const fields = [
+    { key: "name", label: "Full Name" },
+    { key: "marks", label: "Latest Marks (%)" },
+    { key: "familyIncome", label: "Annual Family Income" },
+    { key: "category", label: "Category" },
+    { key: "course", label: "Current Course" },
+    { key: "institution", label: "Institution" },
+    { key: "phone", label: "Phone Number" },
+  ];
+
+  if (!profile) {
+    return {
+      percentage: 0,
+      completedCount: 0,
+      totalCount: fields.length,
+      missingFields: fields.map((f) => f.label),
+    };
+  }
+
+  const missingFields = [];
+  let completedCount = 0;
+
+  for (const field of fields) {
+    const val = profile[field.key];
+    const filled = val !== "" && val !== undefined && val !== null;
+    if (filled) {
+      completedCount += 1;
+    } else {
+      missingFields.push(field.label);
+    }
+  }
+
+  const percentage = Math.round((completedCount / fields.length) * 100);
+  return {
+    percentage,
+    completedCount,
+    totalCount: fields.length,
+    missingFields,
+  };
+}

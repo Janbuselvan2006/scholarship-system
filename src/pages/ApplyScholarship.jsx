@@ -124,7 +124,7 @@ export default function ApplyScholarship() {
     return (
       <div className="bg-white border border-slate-200 rounded-xl p-6 text-center">
         <p className="text-slate-700 mb-3">Scholarship not found.</p>
-        <Link to="/scholarships" className="text-indigo-600 font-medium underline">
+        <Link to="/scholarships" className="text-brand-indigo font-medium underline">
           Back to Scholarships
         </Link>
       </div>
@@ -196,14 +196,14 @@ export default function ApplyScholarship() {
               accept=".pdf,.jpg,.jpeg,.png"
               onChange={handleFileChange}
               disabled={uploadProgress !== null}
-              className="block w-full text-sm text-slate-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
+              className="block w-full text-sm text-slate-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-brand-indigoSoft file:text-brand-indigo hover:file:bg-brand-indigoSoft/80"
             />
 
             {uploadProgress !== null && (
               <div className="mt-2">
                 <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
                   <div
-                    className="bg-indigo-600 h-2 transition-all"
+                    className="bg-brand-indigo h-2 transition-all"
                     style={{ width: `${uploadProgress}%` }}
                   />
                 </div>
@@ -222,7 +222,7 @@ export default function ApplyScholarship() {
                       href={docItem.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-indigo-600 hover:underline truncate"
+                      className="text-brand-indigo hover:underline truncate"
                     >
                       {docItem.name}
                     </a>
@@ -256,7 +256,7 @@ export default function ApplyScholarship() {
             <button
               type="submit"
               disabled={submitting || uploadProgress !== null}
-              className="px-5 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium disabled:opacity-60"
+              className="px-5 py-2.5 rounded-lg bg-brand-amber hover:bg-brand-amberDark text-white text-sm font-medium disabled:opacity-60"
             >
               {submitting ? "Submitting..." : "Submit Application"}
             </button>

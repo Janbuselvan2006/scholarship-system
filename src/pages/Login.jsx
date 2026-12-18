@@ -85,7 +85,7 @@ export default function Login() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium disabled:opacity-60"
+            className="w-full py-2.5 rounded-lg bg-brand-amber hover:bg-brand-amberDark text-white text-sm font-medium disabled:opacity-60"
           >
             {submitting ? "Signing in..." : "Sign In"}
           </button>
@@ -93,7 +93,7 @@ export default function Login() {
 
         <p className="text-sm text-slate-600 mt-5 text-center">
           Don&apos;t have an account?{" "}
-          <Link to="/register" className="text-indigo-600 font-medium hover:underline">
+          <Link to="/register" className="text-brand-indigo font-medium hover:underline">
             Register here
           </Link>
         </p>
@@ -101,12 +101,12 @@ export default function Login() {
 
       {/* Dummy credentials box shown in Demo Mode (no Firebase .env) */}
       {!isFirebaseConfigured && (
-        <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-4 space-y-3">
+        <div className="bg-brand-indigoSoft border border-brand-indigo/20 rounded-xl p-4 space-y-3">
           <div>
-            <h2 className="text-sm font-semibold text-indigo-900">
+            <h2 className="text-sm font-semibold text-brand-ink">
               Demo Credentials (No Firebase Required)
             </h2>
-            <p className="text-xs text-indigo-700 mt-0.5">
+            <p className="text-xs text-brand-indigo mt-0.5">
               Student: <code>student@demo.com</code> / <code>123456</code>
               <br />
               Admin: <code>admin@demo.com</code> / <code>123456</code>
@@ -117,7 +117,7 @@ export default function Login() {
               type="button"
               disabled={submitting}
               onClick={() => handleDemoLogin("student@demo.com", "123456")}
-              className="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium"
+              className="px-3 py-2 rounded-lg bg-brand-indigo hover:bg-brand-indigoDark text-white text-xs font-medium"
             >
               Demo Student Login
             </button>

@@ -63,7 +63,7 @@ export default function AdminApplications() {
               onClick={() => setFilter(statusKey)}
               className={`px-3 py-1.5 rounded-lg text-sm font-medium capitalize transition ${
                 filter === statusKey
-                  ? "bg-indigo-600 text-white"
+                  ? "bg-brand-indigo text-white"
                   : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
               }`}
             >
@@ -145,7 +145,7 @@ export default function AdminApplications() {
                         href={docItem.url}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-indigo-600 hover:underline"
+                        className="text-brand-indigo hover:underline"
                       >
                         {docItem.name}
                       </a>

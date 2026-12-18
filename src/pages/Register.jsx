@@ -96,7 +96,7 @@ export default function Register() {
         <button
           type="submit"
           disabled={submitting}
-          className="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium disabled:opacity-60"
+          className="w-full py-2.5 rounded-lg bg-brand-amber hover:bg-brand-amberDark text-white text-sm font-medium disabled:opacity-60"
         >
           {submitting ? "Creating account..." : "Create Account"}
         </button>
@@ -104,7 +104,7 @@ export default function Register() {
 
       <p className="text-sm text-slate-600 mt-5 text-center">
         Already registered?{" "}
-        <Link to="/login" className="text-indigo-600 font-medium hover:underline">
+        <Link to="/login" className="text-brand-indigo font-medium hover:underline">
           Sign in
         </Link>
       </p>

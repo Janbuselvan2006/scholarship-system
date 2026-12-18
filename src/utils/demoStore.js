@@ -69,7 +69,17 @@ export function saveDemoUsers(users) {
 export function getDemoSession() {
   try {
     const raw = localStorage.getItem(KEYS.SESSION);
-    return raw ? JSON.parse(raw) : null;
+    if (raw === null) {
+      const defaultStudent = getDemoUsers().find((u) => u.role === "student") || null;
+      if (defaultStudent) {
+        localStorage.setItem(KEYS.SESSION, JSON.stringify(defaultStudent));
+      }
+      return defaultStudent;
+    }
+    if (raw === "logged_out") {
+      return null;
+    }
+    return JSON.parse(raw);
   } catch {
     return null;
   }
@@ -77,7 +87,7 @@ export function getDemoSession() {
 
 export function setDemoSession(user) {
   if (!user) {
-    localStorage.removeItem(KEYS.SESSION);
+    localStorage.setItem(KEYS.SESSION, "logged_out");
   } else {
     localStorage.setItem(KEYS.SESSION, JSON.stringify(user));
   }

@@ -44,7 +44,7 @@ export default function ScholarshipDetails() {
     return (
       <div className="bg-white border border-slate-200 rounded-xl p-8 text-center">
         <p className="text-slate-700 mb-3">Scholarship not found.</p>
-        <Link to="/scholarships" className="text-blue-700 font-semibold underline">
+        <Link to="/scholarships" className="text-brand-indigo font-semibold underline">
           Browse All Scholarships
         </Link>
       </div>
@@ -103,7 +103,7 @@ export default function ScholarshipDetails() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      <Link to="/scholarships" className="text-sm text-blue-700 hover:underline font-medium">
+      <Link to="/scholarships" className="text-sm text-brand-indigo hover:underline font-medium">
         ← Back to All Scholarships
       </Link>
 
@@ -115,7 +115,7 @@ export default function ScholarshipDetails() {
               {deadlineBadge.label}
             </span>
             {scholarship.scholarshipType && (
-              <span className="px-3 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-700">
+              <span className="px-3 py-1 rounded-full text-xs font-medium bg-brand-indigoSoft text-brand-indigo">
                 {scholarship.scholarshipType}
               </span>
             )}
@@ -143,9 +143,9 @@ export default function ScholarshipDetails() {
         <p className="text-slate-700 text-sm leading-relaxed">{scholarship.description}</p>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
-          <div className="bg-blue-50 border border-blue-100 rounded-xl p-4">
-            <p className="text-xs text-blue-700 font-medium">Scholarship Award</p>
-            <p className="text-xl font-bold text-blue-950 mt-1">
+          <div className="bg-brand-indigoSoft border border-brand-indigo/20 rounded-xl p-4">
+            <p className="text-xs text-brand-indigo font-medium">Scholarship Award</p>
+            <p className="text-xl font-bold text-brand-ink mt-1">
               {formatCurrency(scholarship.amount)}
             </p>
           </div>

@@ -190,11 +190,21 @@ export function uploadDocument(userId, scholarshipId, file, onProgress) {
   });
 }
 
+export function generateApplicationNumber() {
+  const randomDigits = Math.floor(10000000 + Math.random() * 90000000);
+  const year = new Date().getFullYear();
+  return `${year}${randomDigits}`;
+}
+
 export async function submitApplication(applicationData) {
+  const applicationNumber =
+    applicationData.applicationNumber || generateApplicationNumber();
+
   if (!isFirebaseConfigured) {
     const list = getDemoApplications();
     const record = {
       ...applicationData,
+      applicationNumber,
       id: `demo-app-${Date.now()}`,
       appliedAtMs: Date.now(),
       appliedAtFormatted: new Date().toLocaleDateString(),
@@ -204,6 +214,7 @@ export async function submitApplication(applicationData) {
   }
   await addDoc(collection(db, "applications"), {
     ...applicationData,
+    applicationNumber,
     appliedAt: serverTimestamp(),
     reviewedAt: null,
   });

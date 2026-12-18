@@ -2,8 +2,8 @@ import { Link } from "react-router-dom";
 import { formatCurrency, getDeadlineBadge } from "../utils/constants";
 
 /**
- * Buddy4Study-inspired scholarship card with urgency tag, bookmark button,
- * award/eligibility summary, and View Details / Apply actions.
+ * Horizontal rectangular scholarship card displaying the scholarship name,
+ * expiry date, eligibility summary, and a light-green Apply Now action on the side.
  */
 export default function ScholarshipCard({
   scholarship,
@@ -14,103 +14,85 @@ export default function ScholarshipCard({
   onToggleSave,
   isLoggedIn,
 }) {
-  const categories = (scholarship.eligibleCategories || ["All"]).join(", ");
-  const courses = (scholarship.eligibleCourses || ["All"]).join(", ");
   const deadlineBadge = getDeadlineBadge(scholarship.deadline, scholarship.statusTag);
+  const expiryText =
+    scholarship.statusTag === "Always Open"
+      ? "Always Open (No Expiry)"
+      : scholarship.deadline || "Open";
 
   return (
-    <div className="bg-white border border-slate-200 hover:border-blue-300 rounded-xl p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-4">
-      <div className="space-y-3">
-        {/* Top tags row: deadline urgency + type + bookmark */}
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${deadlineBadge.style}`}>
-              {deadlineBadge.label}
-            </span>
-            {scholarship.scholarshipType && (
-              <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700">
-                {scholarship.scholarshipType}
-              </span>
-            )}
-            {matchScore !== undefined && (
-              <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
-                {matchScore}% Match
-              </span>
-            )}
-          </div>
-
-          {onToggleSave && (
-            <button
-              type="button"
-              onClick={() => onToggleSave(scholarship.id)}
-              title={isSaved ? "Remove from saved" : "Save scholarship"}
-              className={`text-xs px-2.5 py-1 rounded-lg border font-medium transition ${
-                isSaved
-                  ? "bg-amber-50 border-amber-300 text-amber-800"
-                  : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
-              }`}
-            >
-              {isSaved ? "★ Saved" : "☆ Save"}
-            </button>
-          )}
-        </div>
-
-        {/* Title & provider */}
-        <div>
+    <div className="w-full bg-white border border-brand-border hover:border-brand-indigo/40 rounded-lg px-5 py-4 shadow-sm hover:shadow-md transition flex flex-col md:flex-row md:items-center justify-between gap-4">
+      {/* Left: Scholarship Name, Expiry & Key Details */}
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <div className="flex items-center gap-2 flex-wrap">
           <Link
             to={`/scholarship/${scholarship.id}`}
-            className="text-lg font-bold text-slate-900 hover:text-blue-700 transition block"
+            className="text-base sm:text-lg font-bold text-brand-ink hover:text-brand-indigo transition"
           >
             {scholarship.title}
           </Link>
-          <p className="text-xs text-slate-500 mt-0.5">
-            {scholarship.provider} • {scholarship.state || "All India"}
-          </p>
+
+          {scholarship.scholarshipType && (
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-brand-indigoSoft text-brand-indigo">
+              {scholarship.scholarshipType}
+            </span>
+          )}
+
+          {matchScore !== undefined && (
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-amberSoft text-brand-amberDark">
+              {matchScore}% Match
+            </span>
+          )}
         </div>
 
-        {/* Award & Eligibility two-column highlight like Buddy4Study */}
-        <div className="grid grid-cols-2 gap-2.5 bg-slate-50 p-3 rounded-lg border border-slate-100 text-xs">
-          <div>
-            <span className="text-slate-500 block">Award</span>
-            <span className="font-bold text-blue-900 text-sm">
-              {formatCurrency(scholarship.amount)}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm text-slate-600">
+          <span>{scholarship.provider}</span>
+          <span className="font-semibold text-brand-indigo">
+            Award: {formatCurrency(scholarship.amount)}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="font-medium text-slate-700">Expiry: {expiryText}</span>
+            <span
+              className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${deadlineBadge.style}`}
+            >
+              {deadlineBadge.label}
             </span>
-          </div>
-          <div>
-            <span className="text-slate-500 block">Eligibility</span>
-            <span className="font-semibold text-slate-800">
-              {scholarship.minMarks}%+ • ≤ {formatCurrency(scholarship.maxIncome)}
-            </span>
-          </div>
-          <div className="col-span-2 text-slate-600 truncate">
-            <span className="text-slate-500">Courses:</span> {courses} •{" "}
-            <span className="text-slate-500">Category:</span> {categories}
-          </div>
+          </span>
         </div>
 
-        {/* Personalized eligibility status (shown when logged in as student) */}
         {isLoggedIn && eligibility && (
-          <div
-            className={`text-xs px-3 py-2 rounded-lg border ${
-              eligibility.eligible
-                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                : "bg-rose-50 border-rose-200 text-rose-800"
+          <p
+            className={`text-xs font-medium ${
+              eligibility.eligible ? "text-emerald-700" : "text-rose-700"
             }`}
           >
-            {eligibility.eligible ? (
-              <span className="font-semibold">✓ You are eligible for this scholarship</span>
-            ) : (
-              <span>✕ {eligibility.reasons[0]}</span>
-            )}
-          </div>
+            {eligibility.eligible
+              ? "✓ You are eligible for this scholarship"
+              : `✕ ${eligibility.reasons[0]}`}
+          </p>
         )}
       </div>
 
-      {/* Footer actions */}
-      <div className="pt-3 border-t border-slate-100 flex items-center gap-2">
+      {/* Right Side: Save, View Details & Light-Green Apply Now */}
+      <div className="shrink-0 flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
+        {onToggleSave && (
+          <button
+            type="button"
+            onClick={() => onToggleSave(scholarship.id)}
+            title={isSaved ? "Remove from saved" : "Save scholarship"}
+            className={`px-3 py-2 rounded-lg border text-xs font-medium transition ${
+              isSaved
+                ? "bg-brand-amberSoft border-brand-amber/40 text-brand-amberDark"
+                : "bg-white border-brand-border text-slate-600 hover:bg-brand-bg"
+            }`}
+          >
+            {isSaved ? "★ Saved" : "☆ Save"}
+          </button>
+        )}
+
         <Link
           to={`/scholarship/${scholarship.id}`}
-          className="flex-1 text-center px-3 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition"
+          className="px-3.5 py-2 rounded-lg border border-brand-border hover:bg-brand-indigoSoft text-brand-indigo text-xs sm:text-sm font-semibold transition"
         >
           View Details
         </Link>
@@ -118,32 +100,32 @@ export default function ScholarshipCard({
         {!isLoggedIn ? (
           <Link
             to="/login"
-            className="flex-1 text-center px-3 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold transition"
+            className="px-5 py-2 rounded-lg bg-green-200 hover:bg-green-300 text-green-950 border border-green-300 text-xs sm:text-sm font-semibold transition"
           >
-            Login to Apply
+            Apply Now
           </Link>
         ) : alreadyApplied ? (
-          <span className="flex-1 text-center px-3 py-2 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold">
+          <span className="px-4 py-2 rounded-lg bg-green-100 text-green-800 border border-green-200 text-xs sm:text-sm font-semibold">
             Applied ✓
           </span>
         ) : eligibility?.eligible ? (
           <Link
             to={`/apply/${scholarship.id}`}
-            className="flex-1 text-center px-3 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold transition"
+            className="px-5 py-2 rounded-lg bg-green-200 hover:bg-green-300 text-green-950 border border-green-300 text-xs sm:text-sm font-semibold transition"
           >
             Apply Now
           </Link>
         ) : eligibility?.profileIncomplete ? (
           <Link
             to="/profile"
-            className="flex-1 text-center px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition"
+            className="px-4 py-2 rounded-lg bg-amber-200 hover:bg-amber-300 text-amber-950 border border-amber-300 text-xs sm:text-sm font-semibold transition"
           >
             Complete Profile
           </Link>
         ) : (
           <button
             disabled
-            className="flex-1 px-3 py-2 rounded-lg bg-slate-200 text-slate-500 text-xs font-semibold cursor-not-allowed"
+            className="px-4 py-2 rounded-lg bg-slate-200 text-slate-500 text-xs sm:text-sm font-semibold cursor-not-allowed"
           >
             Not Eligible
           </button>

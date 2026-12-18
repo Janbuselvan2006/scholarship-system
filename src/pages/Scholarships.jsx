@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import ScholarshipCard from "../components/ScholarshipCard";
 import {
@@ -27,13 +27,23 @@ export default function Scholarships() {
   const [appliedIds, setAppliedIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
 
+  const [searchParams] = useSearchParams();
+  const initialQuery = searchParams.get("q") || "";
+
   // Buddy4Study-style tabs & multi-filters
   const [activeTab, setActiveTab] = useState("All");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialQuery);
+
+  useEffect(() => {
+    setSearch(searchParams.get("q") || "");
+  }, [searchParams]);
   const [typeFilter, setTypeFilter] = useState("All");
   const [courseFilter, setCourseFilter] = useState("All");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [stateFilter, setStateFilter] = useState("All");
+  const [maxIncomeFilter, setMaxIncomeFilter] = useState("");
+  const [minMarksFilter, setMinMarksFilter] = useState("");
+  const [deadlineFilter, setDeadlineFilter] = useState("All");
   const [onlyEligible, setOnlyEligible] = useState(false);
 
   useEffect(() => {
@@ -69,6 +79,9 @@ export default function Scholarships() {
     setCourseFilter("All");
     setCategoryFilter("All");
     setStateFilter("All");
+    setMaxIncomeFilter("");
+    setMinMarksFilter("");
+    setDeadlineFilter("All");
     setOnlyEligible(false);
   }
 
@@ -123,6 +136,24 @@ export default function Scholarships() {
         if (onlyEligible && isStudent && !eligibility?.eligible) {
           return false;
         }
+        if (maxIncomeFilter !== "" && Number(scholarship.maxIncome ?? 0) < Number(maxIncomeFilter)) {
+          return false;
+        }
+        if (minMarksFilter !== "" && Number(scholarship.minMarks ?? 0) > Number(minMarksFilter)) {
+          return false;
+        }
+        if (deadlineFilter !== "All") {
+          if (deadlineFilter === "Always Open") {
+            if (scholarship.statusTag !== "Always Open") return false;
+          } else {
+            if (!scholarship.deadline || scholarship.statusTag === "Always Open") return false;
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const diffDays = Math.ceil((new Date(scholarship.deadline) - today) / (1000 * 60 * 60 * 24));
+            if (deadlineFilter === "15" && (diffDays < 0 || diffDays > 15)) return false;
+            if (deadlineFilter === "30" && (diffDays < 0 || diffDays > 30)) return false;
+          }
+        }
         if (search.trim()) {
           const term = search.toLowerCase();
           return (
@@ -142,76 +173,15 @@ export default function Scholarships() {
     stateFilter,
     courseFilter,
     categoryFilter,
+    maxIncomeFilter,
+    minMarksFilter,
+    deadlineFilter,
     onlyEligible,
     search,
   ]);
 
-  const liveCount = scholarships.filter((s) => (s.statusTag || "Live") === "Live").length;
-
   return (
     <div className="space-y-8">
-      {/* Buddy4Study-inspired Hero Banner */}
-      <section className="bg-gradient-to-r from-blue-900 via-blue-800 to-indigo-900 rounded-2xl p-6 sm:p-8 text-white shadow-md">
-        <div className="max-w-3xl space-y-4">
-          <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-orange-500 text-white">
-            ScholarMatch Portal • Powered by Instant Eligibility Check
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-bold leading-tight">
-            Find Government, CSR & Merit Scholarships Tailored to Your Profile
-          </h1>
-          <p className="text-blue-100 text-sm sm:text-base">
-            Filter by course, category, state, and deadline—or sign in to match scholarships
-            by marks and family income automatically.
-          </p>
-
-          {/* Search + Quick CTA */}
-          <div className="flex flex-col sm:flex-row gap-3 pt-1">
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search scholarships by name or provider..."
-              className="flex-1 rounded-xl px-4 py-2.5 text-sm text-slate-900 bg-white focus:outline-none"
-            />
-            {isStudent ? (
-              <Link
-                to="/profile"
-                className="px-5 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold text-center transition"
-              >
-                Update Eligibility Profile
-              </Link>
-            ) : (
-              <Link
-                to="/login"
-                className="px-5 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold text-center transition"
-              >
-                Login & Check Eligibility
-              </Link>
-            )}
-          </div>
-
-          {/* Quick Trust Stats */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-blue-700/60 text-xs">
-            <div>
-              <span className="text-lg font-bold block">{scholarships.length}</span>
-              <span className="text-blue-200">Active Scholarships</span>
-            </div>
-            <div>
-              <span className="text-lg font-bold block">{liveCount}</span>
-              <span className="text-blue-200">Live Forms Open</span>
-            </div>
-            <div>
-              <span className="text-lg font-bold block">4-Factor</span>
-              <span className="text-blue-200">Eligibility Engine</span>
-            </div>
-            <div>
-              <span className="text-lg font-bold block">100% Online</span>
-              <span className="text-blue-200">Upload & Tracking</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* Incomplete profile prompt for logged-in students */}
       {isStudent && !isProfileComplete(profile) && (
         <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-4 flex-wrap">
@@ -239,11 +209,11 @@ export default function Scholarships() {
                 {profile.category}, and {profile.course}.
               </p>
             </div>
-            <Link to="/profile" className="text-xs font-semibold text-blue-700 hover:underline">
+            <Link to="/profile" className="text-xs font-semibold text-brand-indigo hover:underline">
               Edit Profile Criteria →
             </Link>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div className="flex flex-col gap-3.5">
             {recommended.map(({ scholarship, eligibility, matchScore }) => (
               <ScholarshipCard
                 key={scholarship.id}
@@ -276,7 +246,7 @@ export default function Scholarships() {
                 onClick={() => setActiveTab(tab.id)}
                 className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${
                   activeTab === tab.id
-                    ? "bg-blue-900 text-white"
+                    ? "bg-brand-indigo text-white"
                     : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
                 }`}
               >
@@ -288,7 +258,7 @@ export default function Scholarships() {
           <button
             type="button"
             onClick={resetFilters}
-            className="text-xs font-semibold text-blue-700 hover:underline"
+            className="text-xs font-semibold text-brand-indigo hover:underline"
           >
             Reset All Filters
           </button>
@@ -364,7 +334,50 @@ export default function Scholarships() {
             </select>
           </div>
 
-          <div className="flex items-center h-10">
+          <div>
+            <label className="block text-xs font-medium text-slate-500 mb-1">
+              Your Family Income (≤)
+            </label>
+            <input
+              type="number"
+              min="0"
+              value={maxIncomeFilter}
+              onChange={(e) => setMaxIncomeFilter(e.target.value)}
+              placeholder="e.g. 500000"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-500 mb-1">
+              Your Marks (%)
+            </label>
+            <input
+              type="number"
+              min="0"
+              max="100"
+              value={minMarksFilter}
+              onChange={(e) => setMinMarksFilter(e.target.value)}
+              placeholder="e.g. 75"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-500 mb-1">Deadline</label>
+            <select
+              value={deadlineFilter}
+              onChange={(e) => setDeadlineFilter(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+            >
+              <option value="All">Any Deadline</option>
+              <option value="15">Closing within 15 days</option>
+              <option value="30">Closing within 30 days</option>
+              <option value="Always Open">Always Open</option>
+            </select>
+          </div>
+
+          <div className="flex items-center h-10 sm:col-span-2 lg:col-span-2">
             {isStudent ? (
               <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
                 <input
@@ -384,13 +397,30 @@ export default function Scholarships() {
 
         {/* Scholarship Grid */}
         {loading ? (
-          <p className="text-slate-500">Loading scholarships...</p>
+          <div className="space-y-3 animate-pulse">
+            <div className="h-24 rounded-xl bg-white border border-brand-border" />
+            <div className="h-24 rounded-xl bg-white border border-brand-border" />
+            <div className="h-24 rounded-xl bg-white border border-brand-border" />
+          </div>
         ) : filtered.length === 0 ? (
-          <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-slate-500 text-sm">
-            No scholarships match your filters. Try resetting filters.
+          <div className="bg-white border border-brand-border rounded-2xl p-10 text-center space-y-3">
+            <div className="w-12 h-12 mx-auto rounded-full bg-brand-indigoSoft text-brand-indigo flex items-center justify-center text-xl">
+              🔍
+            </div>
+            <h3 className="text-base font-bold text-brand-ink">No matching scholarships</h3>
+            <p className="text-slate-500 text-sm max-w-md mx-auto">
+              Try adjusting your course, income, marks, or deadline filters to see more opportunities.
+            </p>
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="px-4 py-2 rounded-xl bg-brand-indigo hover:bg-brand-indigoDark text-white text-xs font-semibold transition"
+            >
+              Reset All Filters
+            </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="flex flex-col gap-3.5">
             {filtered.map(({ scholarship, eligibility }) => (
               <ScholarshipCard
                 key={scholarship.id}

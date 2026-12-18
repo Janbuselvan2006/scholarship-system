@@ -80,7 +80,7 @@ export default function AdminScholarships() {
               setEditing(null);
               setShowForm((prev) => !prev);
             }}
-            className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium"
+            className="px-4 py-2 rounded-lg bg-brand-indigo hover:bg-brand-indigoDark text-white text-sm font-medium"
           >
             {showForm ? "Close Form" : "+ Add Scholarship"}
           </button>

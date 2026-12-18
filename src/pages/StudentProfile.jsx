@@ -10,6 +10,7 @@ export default function StudentProfile() {
 
   const [form, setForm] = useState({
     name: "",
+    email: "",
     marks: "",
     familyIncome: "",
     category: "",
@@ -27,6 +28,7 @@ export default function StudentProfile() {
     if (profile) {
       setForm({
         name: profile.name || "",
+        email: profile.email || user?.email || "",
         marks: profile.marks ?? "",
         familyIncome: profile.familyIncome ?? "",
         category: profile.category || "",
@@ -48,6 +50,7 @@ export default function StudentProfile() {
     try {
       await saveUserProfile(user.uid, {
         name: form.name.trim(),
+        email: form.email.trim(),
         marks: Number(form.marks),
         familyIncome: Number(form.familyIncome),
         category: form.category,
@@ -116,6 +119,18 @@ export default function StudentProfile() {
               required
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">Email ID *</label>
+            <input
+              type="email"
+              required
+              value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              placeholder="e.g. student@example.com"
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
           </div>
@@ -248,7 +263,7 @@ export default function StudentProfile() {
         <button
           type="submit"
           disabled={saving}
-          className="px-5 py-2.5 rounded-lg bg-blue-900 hover:bg-blue-950 text-white text-sm font-medium disabled:opacity-60"
+          className="px-5 py-2.5 rounded-lg bg-brand-indigo hover:bg-brand-indigoDark text-white text-sm font-medium disabled:opacity-60"
         >
           {saving ? "Saving..." : "Save Profile"}
         </button>
