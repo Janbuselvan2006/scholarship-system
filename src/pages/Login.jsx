@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import GoogleAuthButton from "../components/GoogleAuthButton";
 import { useAuth } from "../context/AuthContext";
-import { isFirebaseConfigured } from "../firebase/config";
+import { isFirebaseConfigured } from "../lib/firebase";
 
 export default function Login() {
-  const { login } = useAuth();
+  const { loginUser } = useAuth();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState("");
@@ -18,7 +19,7 @@ export default function Login() {
     setSubmitting(true);
 
     try {
-      await login(email, password);
+      await loginUser(email.trim(), password);
       navigate("/");
     } catch (err) {
       setError(err.message || "Failed to sign in. Check your email and password.");
@@ -34,7 +35,7 @@ export default function Login() {
     setError("");
     setSubmitting(true);
     try {
-      await login(demoEmail, demoPassword);
+      await loginUser(demoEmail, demoPassword);
       navigate("/");
     } catch (err) {
       setError(err.message);
@@ -90,6 +91,8 @@ export default function Login() {
             {submitting ? "Signing in..." : "Sign In"}
           </button>
         </form>
+
+        <GoogleAuthButton disabled={submitting} onError={setError} />
 
         <p className="text-sm text-slate-600 mt-5 text-center">
           Don&apos;t have an account?{" "}

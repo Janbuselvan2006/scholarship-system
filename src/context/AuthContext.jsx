@@ -1,12 +1,15 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import {
+  GoogleAuthProvider,
   createUserWithEmailAndPassword,
   onAuthStateChanged,
   signInWithEmailAndPassword,
+  signInWithPopup,
   signOut,
+  updateProfile,
 } from "firebase/auth";
 import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
-import { auth, db, isFirebaseConfigured } from "../firebase/config";
+import { auth, db, isFirebaseConfigured } from "../lib/firebase";
 import {
   getDemoSession,
   getDemoUsers,
@@ -15,6 +18,80 @@ import {
 } from "../utils/demoStore";
 
 const AuthContext = createContext(null);
+const googleProvider = new GoogleAuthProvider();
+
+function ensureConfigured({ requireDb = false } = {}) {
+  if (!isFirebaseConfigured || !auth || (requireDb && !db)) {
+    throw new Error("Firebase is not configured yet. Add your keys in .env first.");
+  }
+}
+
+function buildUserProfile(firebaseUser, { name = "", role = "student" } = {}) {
+  return {
+    uid: firebaseUser.uid,
+    name: name || firebaseUser.displayName || "",
+    email: firebaseUser.email || "",
+    role, // "student" or "admin"
+    marks: "",
+    familyIncome: "",
+    category: "",
+    course: "",
+    state: "All India",
+    gender: "All",
+    savedScholarships: [],
+    institution: "",
+    phone: "",
+    createdAt: serverTimestamp(),
+  };
+}
+
+/**
+ * Create a new email/password user and store users/{uid} in Firestore.
+ */
+export async function registerUser(email, password, name, role = "student") {
+  ensureConfigured({ requireDb: true });
+  const cred = await createUserWithEmailAndPassword(auth, email, password);
+  if (name) {
+    await updateProfile(cred.user, { displayName: name });
+  }
+  const newProfile = buildUserProfile(cred.user, { name, role });
+  await setDoc(doc(db, "users", cred.user.uid), newProfile);
+  return cred.user;
+}
+
+/**
+ * Sign in an existing user with email and password.
+ */
+export async function loginUser(email, password) {
+  ensureConfigured();
+  const cred = await signInWithEmailAndPassword(auth, email, password);
+  return cred.user;
+}
+
+/**
+ * Sign in with Google popup and create users/{uid} with role "student" on first login.
+ */
+export async function loginWithGoogle() {
+  ensureConfigured({ requireDb: true });
+  const cred = await signInWithPopup(auth, googleProvider);
+  const userRef = doc(db, "users", cred.user.uid);
+  const snap = await getDoc(userRef);
+
+  if (!snap.exists()) {
+    await setDoc(userRef, buildUserProfile(cred.user, { role: "student" }));
+  }
+
+  return cred.user;
+}
+
+/**
+ * Sign out the current user.
+ */
+export async function logout() {
+  if (auth) {
+    await signOut(auth);
+  }
+}
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -29,12 +106,17 @@ export function AuthProvider({ children }) {
       return;
     }
     const snap = await getDoc(doc(db, "users", uid));
-    setProfile(snap.exists() ? snap.data() : null);
+    if (snap.exists()) {
+      setProfile(snap.data());
+    } else {
+      // Avoid overwriting a profile just set locally during registration/first Google login
+      setProfile((prev) => (prev?.uid === uid ? prev : null));
+    }
   }
 
   // Listen for Firebase Auth login/logout changes (or restore demo session)
   useEffect(() => {
-    if (!isFirebaseConfigured) {
+    if (!isFirebaseConfigured || !auth) {
       const session = getDemoSession();
       if (session) {
         const fresh = getDemoUsers().find((u) => u.uid === session.uid) || session;
@@ -58,8 +140,7 @@ export function AuthProvider({ children }) {
     return () => unsubscribe();
   }, []);
 
-  // Register a new user and save their role & profile
-  async function register({ name, email, password, role = "student" }) {
+  async function handleRegisterUser(email, password, name, role = "student") {
     if (!isFirebaseConfigured) {
       const users = getDemoUsers();
       if (users.some((u) => u.email.toLowerCase() === email.toLowerCase())) {
@@ -75,6 +156,9 @@ export function AuthProvider({ children }) {
         familyIncome: "",
         category: "",
         course: "",
+        state: "All India",
+        gender: "All",
+        savedScholarships: [],
         institution: "",
         phone: "",
       };
@@ -85,27 +169,17 @@ export function AuthProvider({ children }) {
       return newProfile;
     }
 
-    const cred = await createUserWithEmailAndPassword(auth, email, password);
-    const newProfile = {
-      uid: cred.user.uid,
-      name,
-      email,
-      role, // "student" or "admin"
-      marks: "",
-      familyIncome: "",
-      category: "",
-      course: "",
-      institution: "",
-      phone: "",
-      createdAt: serverTimestamp(),
-    };
-    await setDoc(doc(db, "users", cred.user.uid), newProfile);
-    setProfile(newProfile);
-    return cred.user;
+    const firebaseUser = await registerUser(email, password, name, role);
+    await loadUserProfile(firebaseUser.uid);
+    return firebaseUser;
   }
 
-  // Sign in an existing user
-  async function login(email, password) {
+  // Object-parameter wrapper kept for pages like Register.jsx
+  async function register({ name, email, password, role = "student" }) {
+    return handleRegisterUser(email, password, name, role);
+  }
+
+  async function handleLoginUser(email, password) {
     if (!isFirebaseConfigured) {
       const match = getDemoUsers().find(
         (u) =>
@@ -123,20 +197,30 @@ export function AuthProvider({ children }) {
       return match;
     }
 
-    const cred = await signInWithEmailAndPassword(auth, email, password);
-    await loadUserProfile(cred.user.uid);
-    return cred.user;
+    const firebaseUser = await loginUser(email, password);
+    await loadUserProfile(firebaseUser.uid);
+    return firebaseUser;
   }
 
-  // Sign out
-  async function logout() {
+  async function handleLoginWithGoogle() {
+    if (!isFirebaseConfigured) {
+      throw new Error(
+        "Google Sign-In requires Firebase credentials in .env. Use Demo Login below or add .env."
+      );
+    }
+    const firebaseUser = await loginWithGoogle();
+    await loadUserProfile(firebaseUser.uid);
+    return firebaseUser;
+  }
+
+  async function handleLogout() {
     if (!isFirebaseConfigured) {
       setDemoSession(null);
       setUser(null);
       setProfile(null);
       return;
     }
-    await signOut(auth);
+    await logout();
     setProfile(null);
   }
 
@@ -149,11 +233,15 @@ export function AuthProvider({ children }) {
 
   const value = {
     user,
+    role: profile?.role ?? null,
     profile,
     loading,
+    registerUser: handleRegisterUser,
+    loginUser: handleLoginUser,
+    loginWithGoogle: handleLoginWithGoogle,
+    logout: handleLogout,
     register,
-    login,
-    logout,
+    login: handleLoginUser,
     refreshProfile,
   };
 
