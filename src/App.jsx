@@ -7,24 +7,23 @@ import Login from "./pages/Login";
 import Register from "./pages/Register";
 import StudentProfile from "./pages/StudentProfile";
 import Scholarships from "./pages/Scholarships";
+import ScholarshipDetails from "./pages/ScholarshipDetails";
 import ApplyScholarship from "./pages/ApplyScholarship";
 import MyApplications from "./pages/MyApplications";
 import AdminScholarships from "./pages/AdminScholarships";
 import AdminApplications from "./pages/AdminApplications";
 
-// Redirects "/" to the right home page depending on login state and role
+// Redirects "/" to Admin Dashboard for admins, or Scholarships Portal for students & guests
 function HomeRedirect() {
-  const { user, profile, loading } = useAuth();
+  const { profile, loading } = useAuth();
 
   if (loading) {
     return <p className="text-center text-slate-500 mt-10">Loading...</p>;
   }
-  if (!user) return <Navigate to="/login" replace />;
-  if (!profile) return <p className="text-center text-slate-500 mt-10">Loading profile...</p>;
 
   return (
     <Navigate
-      to={profile.role === "admin" ? "/admin/scholarships" : "/scholarships"}
+      to={profile?.role === "admin" ? "/admin/scholarships" : "/scholarships"}
       replace
     />
   );
@@ -39,12 +38,10 @@ export default function App() {
 
           <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-8">
             {!isFirebaseConfigured && (
-              <div className="mb-6 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm">
-                <p className="font-semibold">Firebase is not configured yet.</p>
-                <p className="mt-1">
-                  Copy <code>.env.example</code> to <code>.env</code> and add your Firebase project
-                  credentials, then restart the Vite dev server.
-                </p>
+              <div className="mb-6 p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900 text-sm">
+                <span className="font-semibold">Demo Mode Active:</span> Data is saved locally in
+                your browser so you can test with dummy credentials right away. Add{" "}
+                <code>.env</code> from <code>.env.example</code> anytime to use live Firebase.
               </div>
             )}
 
@@ -53,15 +50,11 @@ export default function App() {
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
 
-              {/* Student Routes */}
-              <Route
-                path="/scholarships"
-                element={
-                  <ProtectedRoute allowedRole="student">
-                    <Scholarships />
-                  </ProtectedRoute>
-                }
-              />
+              {/* Public Buddy4Study-style discovery & details routes */}
+              <Route path="/scholarships" element={<Scholarships />} />
+              <Route path="/scholarship/:scholarshipId" element={<ScholarshipDetails />} />
+
+              {/* Student Protected Routes */}
               <Route
                 path="/profile"
                 element={
@@ -87,7 +80,7 @@ export default function App() {
                 }
               />
 
-              {/* Admin Routes */}
+              {/* Admin Protected Routes */}
               <Route
                 path="/admin/scholarships"
                 element={

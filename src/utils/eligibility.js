@@ -1,5 +1,5 @@
 /**
- * Checks whether a student has completed the 4 required eligibility fields.
+ * Checks whether a student has completed the 4 core eligibility fields.
  */
 export function isProfileComplete(profile) {
   if (!profile) return false;
@@ -17,7 +17,7 @@ export function isProfileComplete(profile) {
 
 /**
  * Evaluates a student's eligibility for a single scholarship.
- * Returns detailed check results and human-readable reasons.
+ * Checks marks, family income, category, course, plus optional state & gender rules.
  */
 export function checkEligibility(profile, scholarship) {
   if (!isProfileComplete(profile)) {
@@ -25,7 +25,14 @@ export function checkEligibility(profile, scholarship) {
       eligible: false,
       profileIncomplete: true,
       reasons: ["Complete your profile (marks, income, category, course) first."],
-      checks: { marks: false, income: false, category: false, course: false },
+      checks: {
+        marks: false,
+        income: false,
+        category: false,
+        course: false,
+        state: true,
+        gender: true,
+      },
     };
   }
 
@@ -36,13 +43,26 @@ export function checkEligibility(profile, scholarship) {
   const maxIncome = Number(scholarship.maxIncome ?? Infinity);
   const categories = scholarship.eligibleCategories || ["All"];
   const courses = scholarship.eligibleCourses || ["All"];
+  const requiredState = scholarship.state || "All India";
+  const requiredGender = scholarship.gender || "All";
 
-  // Individual rule checks
   const marksOk = studentMarks >= minMarks;
   const incomeOk = studentIncome <= maxIncome;
   const categoryOk =
     categories.includes("All") || categories.includes(profile.category);
   const courseOk = courses.includes("All") || courses.includes(profile.course);
+
+  // Check state & gender only if scholarship restricts them and student filled them
+  const stateOk =
+    requiredState === "All India" ||
+    !profile.state ||
+    profile.state === "All India" ||
+    profile.state === requiredState;
+
+  const genderOk =
+    requiredGender === "All" ||
+    !profile.gender ||
+    profile.gender === requiredGender;
 
   const reasons = [];
   if (!marksOk) {
@@ -50,7 +70,7 @@ export function checkEligibility(profile, scholarship) {
   }
   if (!incomeOk) {
     reasons.push(
-      `Family income must be <= ${maxIncome.toLocaleString()} (yours: ${studentIncome.toLocaleString()}).`
+      `Family income must be <= ₹${maxIncome.toLocaleString("en-IN")} (yours: ₹${studentIncome.toLocaleString("en-IN")}).`
     );
   }
   if (!categoryOk) {
@@ -59,9 +79,15 @@ export function checkEligibility(profile, scholarship) {
   if (!courseOk) {
     reasons.push(`Restricted to courses: ${courses.join(", ")}.`);
   }
+  if (!stateOk) {
+    reasons.push(`Restricted to students from ${requiredState}.`);
+  }
+  if (!genderOk) {
+    reasons.push(`Open only for ${requiredGender} applicants.`);
+  }
 
   return {
-    eligible: marksOk && incomeOk && categoryOk && courseOk,
+    eligible: marksOk && incomeOk && categoryOk && courseOk && stateOk && genderOk,
     profileIncomplete: false,
     reasons,
     checks: {
@@ -69,13 +95,15 @@ export function checkEligibility(profile, scholarship) {
       income: incomeOk,
       category: categoryOk,
       course: courseOk,
+      state: stateOk,
+      gender: genderOk,
     },
   };
 }
 
 /**
  * Scores and ranks eligible scholarships for personalized recommendations.
- * Returns an array of { scholarship, eligibility, matchScore } sorted highest first.
+ * Returns { scholarship, eligibility, matchScore } sorted highest first.
  */
 export function getRecommendedScholarships(profile, scholarships) {
   if (!isProfileComplete(profile) || !scholarships?.length) return [];
@@ -88,26 +116,28 @@ export function getRecommendedScholarships(profile, scholarships) {
 
   for (const scholarship of scholarships) {
     if (scholarship.isActive === false) continue;
-    if (scholarship.deadline && scholarship.deadline < today) continue;
+    if (
+      scholarship.statusTag !== "Always Open" &&
+      scholarship.deadline &&
+      scholarship.deadline < today
+    ) {
+      continue;
+    }
 
     const eligibility = checkEligibility(profile, scholarship);
     if (!eligibility.eligible) continue;
 
-    // Base score of 60 for meeting all eligibility criteria
     let score = 60;
 
-    // + up to 15 pts for exceeding minimum marks
     const marksBuffer = Math.max(0, studentMarks - Number(scholarship.minMarks ?? 0));
     score += Math.min(15, Math.round(marksBuffer * 0.5));
 
-    // + up to 15 pts for financial need alignment (income well under cap)
     const maxInc = Number(scholarship.maxIncome ?? 0);
     if (maxInc > 0) {
       const incomeRatio = Math.max(0, (maxInc - studentIncome) / maxInc);
       score += Math.round(incomeRatio * 15);
     }
 
-    // + 5 pts each if the scholarship specifically targets student's course or category
     const categories = scholarship.eligibleCategories || ["All"];
     const courses = scholarship.eligibleCourses || ["All"];
     if (!categories.includes("All") && categories.includes(profile.category)) {

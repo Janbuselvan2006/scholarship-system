@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { doc, setDoc } from "firebase/firestore";
-import { db } from "../firebase/config";
 import { useAuth } from "../context/AuthContext";
-import { CATEGORIES, COURSES } from "../utils/constants";
+import { CATEGORIES, COURSES, GENDERS, STATES } from "../utils/constants";
+import { saveUserProfile } from "../utils/dataService";
 import { isProfileComplete } from "../utils/eligibility";
 
 export default function StudentProfile() {
@@ -15,6 +14,8 @@ export default function StudentProfile() {
     familyIncome: "",
     category: "",
     course: "",
+    state: "All India",
+    gender: "All",
     institution: "",
     phone: "",
   });
@@ -22,7 +23,6 @@ export default function StudentProfile() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  // Populate form from Firestore profile
   useEffect(() => {
     if (profile) {
       setForm({
@@ -31,6 +31,8 @@ export default function StudentProfile() {
         familyIncome: profile.familyIncome ?? "",
         category: profile.category || "",
         course: profile.course || "",
+        state: profile.state || "All India",
+        gender: profile.gender || "All",
         institution: profile.institution || "",
         phone: profile.phone || "",
       });
@@ -44,19 +46,17 @@ export default function StudentProfile() {
     setError("");
 
     try {
-      await setDoc(
-        doc(db, "users", user.uid),
-        {
-          name: form.name.trim(),
-          marks: Number(form.marks),
-          familyIncome: Number(form.familyIncome),
-          category: form.category,
-          course: form.course,
-          institution: form.institution.trim(),
-          phone: form.phone.trim(),
-        },
-        { merge: true }
-      );
+      await saveUserProfile(user.uid, {
+        name: form.name.trim(),
+        marks: Number(form.marks),
+        familyIncome: Number(form.familyIncome),
+        category: form.category,
+        course: form.course,
+        state: form.state,
+        gender: form.gender,
+        institution: form.institution.trim(),
+        phone: form.phone.trim(),
+      });
       await refreshProfile();
       setMessage("Profile saved! Your eligibility & recommendations are updated.");
     } catch (err) {
@@ -150,7 +150,7 @@ export default function StudentProfile() {
 
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">
-              Annual Family Income *
+              Annual Family Income (₹) *
             </label>
             <input
               type="number"
@@ -198,6 +198,38 @@ export default function StudentProfile() {
               ))}
             </select>
           </div>
+
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              Domicile State
+            </label>
+            <select
+              value={form.state}
+              onChange={(e) => setForm({ ...form, state: e.target.value })}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+            >
+              {STATES.map((st) => (
+                <option key={st} value={st}>
+                  {st}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">Gender</label>
+            <select
+              value={form.gender}
+              onChange={(e) => setForm({ ...form, gender: e.target.value })}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+            >
+              {GENDERS.map((g) => (
+                <option key={g} value={g}>
+                  {g === "All" ? "Prefer not to say" : g}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         <div>
@@ -216,7 +248,7 @@ export default function StudentProfile() {
         <button
           type="submit"
           disabled={saving}
-          className="px-5 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium disabled:opacity-60"
+          className="px-5 py-2.5 rounded-lg bg-blue-900 hover:bg-blue-950 text-white text-sm font-medium disabled:opacity-60"
         >
           {saving ? "Saving..." : "Save Profile"}
         </button>
