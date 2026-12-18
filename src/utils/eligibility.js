@@ -4,7 +4,7 @@ const OPERATORS = {
   "==": (actual, expected) => actual === expected,
   in: (actual, expected) =>
     Array.isArray(expected) &&
-    (expected.includes("All") || expected.includes(actual)),
+    (expected.includes("All") || expected.includes("All India") || expected.includes(actual)),
 };
 
 function hasValue(val) {
@@ -28,7 +28,7 @@ export function getScholarshipDocs(scholarship) {
 
 /**
  * Return structured eligibility rules[] for a scholarship, synthesizing them from
- * legacy flat fields (minMarks, maxIncome, eligibleCategories, eligibleCourses) if needed.
+ * legacy flat fields (minMarks, maxIncome, eligibleCategories, eligibleCourses, state, gender) if needed.
  */
 export function getScholarshipRules(scholarship) {
   if (Array.isArray(scholarship?.rules) && scholarship.rules.length > 0) {
@@ -49,7 +49,7 @@ export function getScholarshipRules(scholarship) {
       field: "familyIncome",
       op: "<=",
       value: Number(scholarship.maxIncome),
-      label: `Annual income <= ${Number(scholarship.maxIncome).toLocaleString()}`,
+      label: `Annual income <= ${Number(scholarship.maxIncome).toLocaleString("en-IN")}`,
     });
   }
   if (
@@ -74,29 +74,54 @@ export function getScholarshipRules(scholarship) {
       label: `Courses: ${scholarship.eligibleCourses.join(", ")}`,
     });
   }
+  if (scholarship?.state && scholarship.state !== "All India") {
+    rules.push({
+      field: "state",
+      op: "in",
+      value: [scholarship.state],
+      label: `State: ${scholarship.state}`,
+    });
+  }
+  if (scholarship?.gender && scholarship.gender !== "All") {
+    rules.push({
+      field: "gender",
+      op: "==",
+      value: scholarship.gender,
+      label: `Gender: ${scholarship.gender}`,
+    });
+  }
   return rules;
 }
 
 /**
- * Extract display/form summary values from a scholarship's rules[] array.
+ * Extract display/form summary values from a scholarship's rules[] array and metadata.
  */
 export function extractScholarshipCriteria(scholarship) {
   const rules = getScholarshipRules(scholarship);
   const byField = new Map(rules.map((r) => [r.field, r]));
+
+  const stateRule = byField.get("state")?.value;
+  const eligibleStates = Array.isArray(stateRule)
+    ? stateRule
+    : scholarship?.state && scholarship.state !== "All India"
+      ? [scholarship.state]
+      : [];
 
   return {
     minPercentage: byField.get("percentage")?.value ?? "",
     maxIncome: byField.get("familyIncome")?.value ?? "",
     eligibleCategories: byField.get("category")?.value ?? ["All"],
     eligibleCourses: byField.get("course")?.value ?? ["All"],
-    eligibleStates: byField.get("state")?.value ?? [],
+    eligibleStates,
+    state: eligibleStates[0] || scholarship?.state || "All India",
+    gender: byField.get("gender")?.value || scholarship?.gender || "All",
     requireDisability: byField.get("disability")?.value === true,
     requireFirstGen: byField.get("firstGenLearner")?.value === true,
   };
 }
 
 /**
- * Check whether a student has completed the core eligibility fields.
+ * Check whether a student has completed the 4 core eligibility fields.
  */
 export function isProfileComplete(student) {
   if (!student) return false;
@@ -113,22 +138,42 @@ function getStudentFieldValue(student, field) {
   return student?.[field];
 }
 
+function evaluateSingleRule(student, rule) {
+  const actual = getStudentFieldValue(student, rule.field);
+
+  // State and gender rules only restrict students when specified, matching Buddy4Study defaults
+  if (rule.field === "state" && (!actual || actual === "All India")) {
+    return true;
+  }
+  if (rule.field === "gender" && (!actual || actual === "All")) {
+    return true;
+  }
+
+  const evaluate = OPERATORS[rule.op];
+  if (!evaluate) return true;
+
+  if ((rule.op === ">=" || rule.op === "<=") && !hasValue(actual)) {
+    return false;
+  }
+  return evaluate(actual, rule.value);
+}
+
 function formatFailReason(rule, actual) {
   switch (rule.field) {
     case "percentage":
       return `Requires at least ${rule.value}% marks (yours: ${actual}%).`;
     case "familyIncome":
-      return `Family income must be <= ${Number(rule.value).toLocaleString()} (yours: ${Number(
-        actual
-      ).toLocaleString()}).`;
+      return `Family income must be <= ₹${Number(rule.value).toLocaleString(
+        "en-IN"
+      )} (yours: ₹${Number(actual).toLocaleString("en-IN")}).`;
     case "category":
       return `Restricted to categories: ${rule.value.join(", ")}.`;
     case "course":
       return `Restricted to courses: ${rule.value.join(", ")}.`;
     case "state":
-      return !actual
-        ? `Update your State in your profile (restricted to: ${rule.value.join(", ")}).`
-        : `Restricted to states: ${rule.value.join(", ")}.`;
+      return `Restricted to students from ${rule.value.join(", ")}.`;
+    case "gender":
+      return `Open only for ${rule.value} applicants.`;
     case "yearOfStudy":
       return !hasValue(actual)
         ? "Update your Year of Study in your profile to check this rule."
@@ -153,25 +198,33 @@ export function checkEligibility(student, scholarship) {
       eligible: false,
       profileIncomplete: true,
       reasons: ["Complete your profile (percentage, family income, category, course) first."],
-      checks: { percentage: false, familyIncome: false, category: false, course: false },
+      checks: {
+        percentage: false,
+        familyIncome: false,
+        category: false,
+        course: false,
+        state: true,
+        gender: true,
+      },
     };
   }
 
   const rules = getScholarshipRules(scholarship);
-  const checks = {};
+  const checks = {
+    percentage: true,
+    familyIncome: true,
+    category: true,
+    course: true,
+    state: true,
+    gender: true,
+  };
   const reasons = [];
 
   for (const rule of rules) {
-    const actual = getStudentFieldValue(student, rule.field);
-    const evaluate = OPERATORS[rule.op];
-    const passed = evaluate
-      ? (rule.op === ">=" || rule.op === "<=" ? hasValue(actual) : true) &&
-        evaluate(actual, rule.value)
-      : true;
-
+    const passed = evaluateSingleRule(student, rule);
     checks[rule.field] = passed;
     if (!passed) {
-      reasons.push(formatFailReason(rule, actual));
+      reasons.push(formatFailReason(rule, getStudentFieldValue(student, rule.field)));
     }
   }
 
@@ -197,7 +250,13 @@ export function getRecommendedScholarships(student, scholarships) {
 
   for (const scholarship of scholarships) {
     if (!isScholarshipActive(scholarship)) continue;
-    if (scholarship.deadline && scholarship.deadline < today) continue;
+    if (
+      scholarship.statusTag !== "Always Open" &&
+      scholarship.deadline &&
+      scholarship.deadline < today
+    ) {
+      continue;
+    }
 
     const eligibility = checkEligibility(student, scholarship);
     if (!eligibility.eligible) continue;

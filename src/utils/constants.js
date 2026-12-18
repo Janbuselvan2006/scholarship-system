@@ -1,12 +1,10 @@
-// Shared dropdown options and sample data used across pages
+// Shared dropdown options and sample data inspired by Buddy4Study
 
-export const CATEGORIES = ["General", "OBC", "SC", "ST", "EWS", "Other"];
-
-export const GENDERS = ["Male", "Female", "Non-binary", "Prefer not to say"];
-
-export const YEARS_OF_STUDY = [1, 2, 3, 4, 5];
+export const CATEGORIES = ["General", "OBC", "SC", "ST", "EWS", "Minority", "Other"];
 
 export const COURSES = [
+  "Class 11 & 12",
+  "Diploma / Polytechnic",
   "B.Tech / B.E.",
   "B.Sc",
   "B.Com",
@@ -14,8 +12,32 @@ export const COURSES = [
   "M.Tech / M.E.",
   "MBA",
   "Medical (MBBS)",
-  "Diploma",
 ];
+
+export const SCHOLARSHIP_TYPES = [
+  "Government",
+  "Private / CSR",
+  "Merit-Based",
+  "Girls / Women",
+];
+
+export const STATES = [
+  "All India",
+  "Delhi",
+  "Gujarat",
+  "Karnataka",
+  "Maharashtra",
+  "Tamil Nadu",
+  "Uttar Pradesh",
+  "West Bengal",
+  "Other",
+];
+
+export const GENDERS = ["All", "Female", "Male"];
+
+export const YEARS_OF_STUDY = [1, 2, 3, 4, 5];
+
+export const STATUS_TAGS = ["Live", "Always Open", "Upcoming"];
 
 // Tailwind badge classes for application status
 export const STATUS_STYLES = {
@@ -24,7 +46,7 @@ export const STATUS_STYLES = {
   rejected: "bg-rose-100 text-rose-800 border-rose-200",
 };
 
-// Format numbers as currency (INR by default; easy to switch to USD)
+// Format numbers as INR currency
 export function formatCurrency(amount) {
   if (amount === undefined || amount === null || amount === "") return "—";
   return new Intl.NumberFormat("en-IN", {
@@ -34,16 +56,40 @@ export function formatCurrency(amount) {
   }).format(Number(amount));
 }
 
-// Sample scholarships using the structured rules[], requiredDocs[], and active schema
+// Compute days remaining until deadline for Buddy4Study-style urgency tags
+export function getDeadlineBadge(deadline, statusTag) {
+  if (statusTag === "Always Open") {
+    return { label: "Always Open", style: "bg-sky-100 text-sky-800" };
+  }
+  if (!deadline) {
+    return { label: "Open", style: "bg-slate-100 text-slate-700" };
+  }
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const target = new Date(deadline);
+  const diffDays = Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+
+  if (diffDays < 0) return { label: "Closed", style: "bg-rose-100 text-rose-700" };
+  if (diffDays <= 15) {
+    return { label: `${diffDays} days left`, style: "bg-orange-100 text-orange-800" };
+  }
+  return { label: `Last Date: ${deadline}`, style: "bg-emerald-100 text-emerald-800" };
+}
+
+// Buddy4Study-inspired sample scholarships using structured rules[], requiredDocs[], and active
 export const SAMPLE_SCHOLARSHIPS = [
   {
     title: "National Merit STEM Scholarship",
-    provider: "Ministry of Education",
+    provider: "Ministry of Education (Govt. of India)",
+    scholarshipType: "Government",
+    statusTag: "Live",
+    state: "All India",
+    gender: "All",
     amount: 75000,
     deadline: "2027-03-31",
     description:
-      "Supports high-achieving undergraduate engineering and science students from low-to-middle income households.",
-    requiredDocs: ["Latest Marksheet", "Income Certificate", "College ID"],
+      "Central government scheme supporting high-achieving undergraduate engineering and science students from low-to-middle income households.",
+    requiredDocs: ["Latest Marksheet", "Income Certificate", "College ID", "Aadhaar Card"],
     rules: [
       { field: "percentage", op: ">=", value: 80, label: "Minimum 80% marks" },
       { field: "familyIncome", op: "<=", value: 600000, label: "Annual income <= 6,00,000" },
@@ -57,33 +103,66 @@ export const SAMPLE_SCHOLARSHIPS = [
     active: true,
   },
   {
-    title: "Inclusive Higher Education Grant",
-    provider: "Social Welfare Foundation",
+    title: "Pragati Scholarship for Girls in Tech",
+    provider: "AICTE & CSR Foundation",
+    scholarshipType: "Girls / Women",
+    statusTag: "Live",
+    state: "All India",
+    gender: "Female",
     amount: 50000,
+    deadline: "2027-02-28",
+    description:
+      "Empowering young women pursuing technical degree or diploma courses with annual tuition and device support.",
+    requiredDocs: ["Latest Marksheet", "Income Certificate", "Bonafide Certificate"],
+    rules: [
+      { field: "percentage", op: ">=", value: 65, label: "Minimum 65% marks" },
+      { field: "familyIncome", op: "<=", value: 800000, label: "Annual income <= 8,00,000" },
+      {
+        field: "course",
+        op: "in",
+        value: ["B.Tech / B.E.", "Diploma / Polytechnic"],
+        label: "Courses: B.Tech / B.E., Diploma / Polytechnic",
+      },
+      { field: "gender", op: "==", value: "Female", label: "Female applicants only" },
+    ],
+    active: true,
+  },
+  {
+    title: "Badhte Kadam Inclusive Education Grant",
+    provider: "FinServe Social Welfare Trust",
+    scholarshipType: "Private / CSR",
+    statusTag: "Live",
+    state: "All India",
+    gender: "All",
+    amount: 45000,
     deadline: "2027-04-15",
     description:
-      "Financial assistance for students from reserved and economically weaker sections across all degree programs.",
+      "CSR financial assistance for Class 11–12 and undergraduate students from reserved and economically weaker backgrounds.",
     requiredDocs: ["Latest Marksheet", "Income Certificate", "Category Certificate"],
     rules: [
       { field: "percentage", op: ">=", value: 60, label: "Minimum 60% marks" },
-      { field: "familyIncome", op: "<=", value: 450000, label: "Annual income <= 4,50,000" },
+      { field: "familyIncome", op: "<=", value: 500000, label: "Annual income <= 5,00,000" },
       {
         field: "category",
         op: "in",
-        value: ["OBC", "SC", "ST", "EWS"],
-        label: "Categories: OBC, SC, ST, EWS",
+        value: ["OBC", "SC", "ST", "EWS", "Minority"],
+        label: "Categories: OBC, SC, ST, EWS, Minority",
       },
     ],
     active: true,
   },
   {
-    title: "Future Tech Innovators Award",
-    provider: "Cloud & AI Fellowship",
+    title: "Future Tech Innovators Fellowship",
+    provider: "Cloud & AI Foundation",
+    scholarshipType: "Merit-Based",
+    statusTag: "Always Open",
+    state: "All India",
+    gender: "All",
     amount: 100000,
-    deadline: "2027-05-01",
+    deadline: "2027-06-30",
     description:
-      "Merit-based scholarship for engineering and postgraduate tech students demonstrating strong academic performance.",
-    requiredDocs: ["Latest Marksheet", "Bonafide Certificate"],
+      "Rolling merit scholarship for top-performing engineering and postgraduate tech scholars across India.",
+    requiredDocs: ["Latest Marksheet", "Bonafide Certificate", "Fee Receipt"],
     rules: [
       { field: "percentage", op: ">=", value: 85, label: "Minimum 85% marks" },
       { field: "familyIncome", op: "<=", value: 1000000, label: "Annual income <= 10,00,000" },
@@ -97,21 +176,55 @@ export const SAMPLE_SCHOLARSHIPS = [
     active: true,
   },
   {
-    title: "Community Healthcare Scholars Program",
-    provider: "MedCare Trust",
+    title: "MedCare Healthcare Scholars Award",
+    provider: "MedCare Foundation",
+    scholarshipType: "Private / CSR",
+    statusTag: "Live",
+    state: "Maharashtra",
+    gender: "All",
     amount: 90000,
     deadline: "2027-03-20",
     description:
-      "Assists aspiring doctors and allied diploma students with tuition and textbook expenses.",
-    requiredDocs: ["Latest Marksheet", "Income Certificate"],
+      "Supports aspiring doctors and allied science students studying in Maharashtra with tuition and hostel expenses.",
+    requiredDocs: ["Latest Marksheet", "Income Certificate", "Domicile Certificate"],
     rules: [
       { field: "percentage", op: ">=", value: 70, label: "Minimum 70% marks" },
-      { field: "familyIncome", op: "<=", value: 500000, label: "Annual income <= 5,00,000" },
+      { field: "familyIncome", op: "<=", value: 600000, label: "Annual income <= 6,00,000" },
       {
         field: "course",
         op: "in",
-        value: ["Medical (MBBS)", "Diploma", "B.Sc"],
-        label: "Courses: Medical (MBBS), Diploma, B.Sc",
+        value: ["Medical (MBBS)", "B.Sc", "Diploma / Polytechnic"],
+        label: "Courses: Medical (MBBS), B.Sc, Diploma / Polytechnic",
+      },
+      {
+        field: "state",
+        op: "in",
+        value: ["Maharashtra"],
+        label: "State: Maharashtra",
+      },
+    ],
+    active: true,
+  },
+  {
+    title: "Post-Matric Commerce & Arts Upliftment Grant",
+    provider: "State Higher Education Board",
+    scholarshipType: "Government",
+    statusTag: "Upcoming",
+    state: "All India",
+    gender: "All",
+    amount: 30000,
+    deadline: "2027-05-15",
+    description:
+      "Annual scholarship covering books, exam fees, and tuition for undergraduate Commerce, Arts, and MBA students.",
+    requiredDocs: ["Latest Marksheet", "Income Certificate"],
+    rules: [
+      { field: "percentage", op: ">=", value: 55, label: "Minimum 55% marks" },
+      { field: "familyIncome", op: "<=", value: 400000, label: "Annual income <= 4,00,000" },
+      {
+        field: "course",
+        op: "in",
+        value: ["B.Com", "B.A", "MBA", "Class 11 & 12"],
+        label: "Courses: B.Com, B.A, MBA, Class 11 & 12",
       },
     ],
     active: true,

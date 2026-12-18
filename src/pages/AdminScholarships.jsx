@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import ScholarshipForm from "../components/ScholarshipForm";
+import { formatCurrency } from "../utils/constants";
 import {
-  createScholarship,
   deleteScholarship,
-  listScholarships,
-  updateScholarship,
-} from "../lib/db";
-import { formatCurrency, SAMPLE_SCHOLARSHIPS } from "../utils/constants";
+  getScholarships,
+  saveScholarship,
+  seedSampleScholarships,
+} from "../utils/dataService";
 import { extractScholarshipCriteria, isScholarshipActive } from "../utils/eligibility";
 
 export default function AdminScholarships() {
@@ -19,7 +19,7 @@ export default function AdminScholarships() {
   async function fetchScholarships() {
     setLoading(true);
     try {
-      const list = await listScholarships();
+      const list = await getScholarships();
       setScholarships(list);
     } finally {
       setLoading(false);
@@ -30,15 +30,10 @@ export default function AdminScholarships() {
     fetchScholarships();
   }, []);
 
-  // Create or update scholarship in Firestore
   async function handleSave(formData) {
     setSaving(true);
     try {
-      if (editing) {
-        await updateScholarship(editing.id, formData);
-      } else {
-        await createScholarship(formData);
-      }
+      await saveScholarship(editing?.id || null, formData);
       setShowForm(false);
       setEditing(null);
       await fetchScholarships();
@@ -53,13 +48,10 @@ export default function AdminScholarships() {
     setScholarships((prev) => prev.filter((s) => s.id !== id));
   }
 
-  // Quick hackathon helper to populate sample scholarships
   async function handleSeedSamples() {
     setSaving(true);
     try {
-      for (const sample of SAMPLE_SCHOLARSHIPS) {
-        await createScholarship(sample);
-      }
+      await seedSampleScholarships();
       await fetchScholarships();
     } finally {
       setSaving(false);
@@ -72,7 +64,7 @@ export default function AdminScholarships() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Manage Scholarships</h1>
           <p className="text-sm text-slate-500">
-            Create, edit, or remove scholarships and their eligibility criteria.
+            Create, edit, or remove scholarships and their eligibility rules.
           </p>
         </div>
 
@@ -142,9 +134,11 @@ export default function AdminScholarships() {
                     {item.deadline}
                   </p>
                   <p className="text-xs text-slate-600">
-                    Min Percentage: {criteria.minPercentage !== "" ? `${criteria.minPercentage}%` : "Any"} | Max Income:{" "}
-                    {criteria.maxIncome !== "" ? formatCurrency(criteria.maxIncome) : "Any"} | Categories:{" "}
-                    {criteria.eligibleCategories.join(", ")} | Courses:{" "}
+                    Min Percentage:{" "}
+                    {criteria.minPercentage !== "" ? `${criteria.minPercentage}%` : "Any"} | Max
+                    Income:{" "}
+                    {criteria.maxIncome !== "" ? formatCurrency(criteria.maxIncome) : "Any"} |
+                    Categories: {criteria.eligibleCategories.join(", ")} | Courses:{" "}
                     {criteria.eligibleCourses.join(", ")}
                   </p>
                 </div>

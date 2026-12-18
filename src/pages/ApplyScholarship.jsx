@@ -1,15 +1,18 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { getDownloadURL, ref, uploadBytesResumable } from "firebase/storage";
-import { storage } from "../lib/firebase";
-import { createApplication, getScholarship, listApplications } from "../lib/db";
 import { useAuth } from "../context/AuthContext";
+import { formatCurrency } from "../utils/constants";
+import {
+  getScholarshipById,
+  hasAppliedToScholarship,
+  submitApplication,
+  uploadDocument,
+} from "../utils/dataService";
 import {
   checkEligibility,
   getScholarshipDocs,
   getStudentPercentage,
 } from "../utils/eligibility";
-import { formatCurrency } from "../utils/constants";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 
@@ -30,14 +33,12 @@ export default function ApplyScholarship() {
   useEffect(() => {
     async function load() {
       try {
-        const [loadedScholarship, existingApps] = await Promise.all([
-          getScholarship(scholarshipId),
-          listApplications({ studentId: user.uid, scholarshipId }),
+        const [item, applied] = await Promise.all([
+          getScholarshipById(scholarshipId),
+          hasAppliedToScholarship(user.uid, scholarshipId),
         ]);
-        setScholarship(loadedScholarship);
-        if (existingApps.length > 0) {
-          setAlreadyApplied(true);
-        }
+        setScholarship(item);
+        setAlreadyApplied(applied);
       } finally {
         setLoading(false);
       }
@@ -46,8 +47,8 @@ export default function ApplyScholarship() {
     load();
   }, [scholarshipId, user.uid]);
 
-  // Upload a single file to Firebase Storage and store its download URL
-  function handleFileChange(e) {
+  // Upload a single file (Firebase Storage or Demo Mode Data URL)
+  async function handleFileChange(e) {
     const file = e.target.files?.[0];
     if (!file) return;
     setError("");
@@ -57,33 +58,16 @@ export default function ApplyScholarship() {
       return;
     }
 
-    const storagePath = `applications/${user.uid}/${scholarshipId}/${Date.now()}_${file.name}`;
-    const storageRef = ref(storage, storagePath);
-    const task = uploadBytesResumable(storageRef, file);
-
     setUploadProgress(0);
+    try {
+      const uploaded = await uploadDocument(user.uid, scholarshipId, file, setUploadProgress);
+      setUploadedDocs((prev) => [...prev, uploaded]);
+    } catch (err) {
+      setError(err.message || "Document upload failed.");
+    } finally {
+      setUploadProgress(null);
+    }
 
-    task.on(
-      "state_changed",
-      (snapshot) => {
-        const pct = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100);
-        setUploadProgress(pct);
-      },
-      (err) => {
-        setError(err.message || "Document upload failed.");
-        setUploadProgress(null);
-      },
-      async () => {
-        const url = await getDownloadURL(task.snapshot.ref);
-        setUploadedDocs((prev) => [
-          ...prev,
-          { name: file.name, url, uploadedAt: new Date().toISOString() },
-        ]);
-        setUploadProgress(null);
-      }
-    );
-
-    // Reset input so user can upload another file if needed
     e.target.value = "";
   }
 
@@ -110,7 +94,7 @@ export default function ApplyScholarship() {
     setError("");
 
     try {
-      await createApplication({
+      await submitApplication({
         scholarshipId: scholarship.id,
         scholarshipTitle: scholarship.title,
         scholarshipAmount: scholarship.amount,
@@ -123,13 +107,16 @@ export default function ApplyScholarship() {
           category: profile.category,
           course: profile.course,
           yearOfStudy: profile.yearOfStudy ?? "",
-          state: profile.state || "",
+          state: profile.state || "All India",
+          gender: profile.gender || "All",
           disability: Boolean(profile.disability),
           firstGenLearner: Boolean(profile.firstGenLearner),
+          institution: profile.institution || "",
         },
         eligibilityResult: eligibility,
         documents: uploadedDocs,
         statement: statement.trim(),
+        status: "pending",
         adminRemarks: "",
       });
 
@@ -200,7 +187,6 @@ export default function ApplyScholarship() {
             </div>
           )}
 
-          {/* Required documents hint */}
           {requiredDocs.length > 0 && (
             <div className="text-sm bg-slate-50 border border-slate-200 rounded-lg p-3">
               <p className="font-medium text-slate-800 mb-1">Required Documents:</p>
@@ -212,7 +198,6 @@ export default function ApplyScholarship() {
             </div>
           )}
 
-          {/* File upload to Firebase Storage */}
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">
               Upload Supporting Documents (PDF, JPG, PNG — max 5MB)

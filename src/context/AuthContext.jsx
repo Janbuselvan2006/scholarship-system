@@ -8,8 +8,14 @@ import {
   signOut,
   updateProfile,
 } from "firebase/auth";
-import { auth, db, isFirebaseConfigured } from "../lib/firebase";
 import { createStudent, createUser, getStudent, getUser } from "../lib/db";
+import { auth, db, isFirebaseConfigured } from "../lib/firebase";
+import {
+  getDemoSession,
+  getDemoUsers,
+  saveDemoUsers,
+  setDemoSession,
+} from "../utils/demoStore";
 
 const AuthContext = createContext(null);
 const googleProvider = new GoogleAuthProvider();
@@ -24,15 +30,16 @@ function buildEmptyStudentProfile(firebaseUser, name = "") {
   return {
     name: name || firebaseUser.displayName || "",
     dob: "",
-    gender: "",
+    gender: "All",
     category: "",
     course: "",
     yearOfStudy: "",
     percentage: "",
     familyIncome: "",
-    state: "",
+    state: "All India",
     disability: false,
     firstGenLearner: false,
+    savedScholarships: [],
   };
 }
 
@@ -104,8 +111,15 @@ export function AuthProvider({ children }) {
   const [student, setStudent] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Load users/{uid} and (for students) students/{uid}
+  // Load user & student profile from Firestore or localStorage demo store
   async function loadUserProfile(uid) {
+    if (!isFirebaseConfigured) {
+      const found = getDemoUsers().find((u) => u.uid === uid) || null;
+      setUserDoc(found);
+      setStudent(found?.role === "student" ? found : null);
+      return;
+    }
+
     const loadedUser = await getUser(uid);
     if (!loadedUser) {
       // Avoid overwriting locally initialized state during registration/first Google login
@@ -117,15 +131,22 @@ export function AuthProvider({ children }) {
     setUserDoc(loadedUser);
     if (loadedUser.role === "student") {
       const loadedStudent = await getStudent(uid);
-      setStudent(loadedStudent);
+      setStudent((prev) => loadedStudent ?? (prev?.id === uid ? prev : null));
     } else {
       setStudent(null);
     }
   }
 
-  // Listen for Firebase Auth login/logout changes
+  // Listen for Firebase Auth login/logout changes (or restore demo session)
   useEffect(() => {
     if (!isFirebaseConfigured || !auth) {
+      const session = getDemoSession();
+      if (session) {
+        const fresh = getDemoUsers().find((u) => u.uid === session.uid) || session;
+        setUser({ uid: fresh.uid, email: fresh.email });
+        setUserDoc(fresh);
+        setStudent(fresh.role === "student" ? fresh : null);
+      }
       setLoading(false);
       return;
     }
@@ -145,6 +166,39 @@ export function AuthProvider({ children }) {
   }, []);
 
   async function handleRegisterUser(email, password, name, role = "student") {
+    if (!isFirebaseConfigured) {
+      const users = getDemoUsers();
+      if (users.some((u) => u.email.toLowerCase() === email.toLowerCase())) {
+        throw new Error("An account with this email already exists in Demo Mode.");
+      }
+      const newProfile = {
+        uid: `demo-${Date.now()}`,
+        name,
+        email,
+        password,
+        role,
+        dob: "",
+        percentage: "",
+        familyIncome: "",
+        category: "",
+        course: "",
+        yearOfStudy: "",
+        state: "All India",
+        gender: "All",
+        disability: false,
+        firstGenLearner: false,
+        savedScholarships: [],
+        institution: "",
+        phone: "",
+      };
+      saveDemoUsers([...users, newProfile]);
+      setDemoSession(newProfile);
+      setUser({ uid: newProfile.uid, email: newProfile.email });
+      setUserDoc(newProfile);
+      setStudent(role === "student" ? newProfile : null);
+      return newProfile;
+    }
+
     const firebaseUser = await registerUser(email, password, name, role);
     await loadUserProfile(firebaseUser.uid);
     return firebaseUser;
@@ -156,18 +210,48 @@ export function AuthProvider({ children }) {
   }
 
   async function handleLoginUser(email, password) {
+    if (!isFirebaseConfigured) {
+      const match = getDemoUsers().find(
+        (u) =>
+          u.email.toLowerCase() === email.trim().toLowerCase() &&
+          u.password === password
+      );
+      if (!match) {
+        throw new Error(
+          "Invalid demo credentials. Try student@demo.com / 123456 or admin@demo.com / 123456."
+        );
+      }
+      setDemoSession(match);
+      setUser({ uid: match.uid, email: match.email });
+      setUserDoc(match);
+      setStudent(match.role === "student" ? match : null);
+      return match;
+    }
+
     const firebaseUser = await loginUser(email, password);
     await loadUserProfile(firebaseUser.uid);
     return firebaseUser;
   }
 
   async function handleLoginWithGoogle() {
+    if (!isFirebaseConfigured) {
+      throw new Error(
+        "Google Sign-In requires Firebase credentials in .env. Use Demo Login below or add .env."
+      );
+    }
     const firebaseUser = await loginWithGoogle();
     await loadUserProfile(firebaseUser.uid);
     return firebaseUser;
   }
 
   async function handleLogout() {
+    if (!isFirebaseConfigured) {
+      setDemoSession(null);
+      setUser(null);
+      setUserDoc(null);
+      setStudent(null);
+      return;
+    }
     await logout();
     setUserDoc(null);
     setStudent(null);
