@@ -4,9 +4,12 @@ node_modules/
 # Production build
 dist/
 
-# Environment variables (keep Firebase secrets local)
+# Environment variables & Firebase service account keys (keep secrets local)
 .env
 .env.local
+serviceAccountKey.json
+*-firebase-adminsdk-*.json
+firebase-adminsdk*.json
 
 # Logs and OS/editor files
 *.log
