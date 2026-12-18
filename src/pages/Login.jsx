@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import GoogleAuthButton from "../components/GoogleAuthButton";
 import { useAuth } from "../context/AuthContext";
 
 export default function Login() {
-  const { login } = useAuth();
+  const { loginUser } = useAuth();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState("");
@@ -17,7 +18,7 @@ export default function Login() {
     setSubmitting(true);
 
     try {
-      await login(email, password);
+      await loginUser(email.trim(), password);
       // Root route "/" automatically redirects based on user role
       navigate("/");
     } catch (err) {
@@ -73,6 +74,8 @@ export default function Login() {
           {submitting ? "Signing in..." : "Sign In"}
         </button>
       </form>
+
+      <GoogleAuthButton disabled={submitting} onError={setError} />
 
       <p className="text-sm text-slate-600 mt-5 text-center">
         Don&apos;t have an account?{" "}

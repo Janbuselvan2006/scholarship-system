@@ -2,7 +2,7 @@ import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 export default function Navbar() {
-  const { user, profile, logout } = useAuth();
+  const { user, role, profile, logout } = useAuth();
   const navigate = useNavigate();
 
   async function handleLogout() {
@@ -24,9 +24,9 @@ export default function Navbar() {
           ScholarMatch
         </Link>
 
-        {user && profile ? (
+        {user && role ? (
           <nav className="flex items-center gap-5 text-sm flex-wrap">
-            {profile.role === "admin" ? (
+            {role === "admin" ? (
               <>
                 <NavLink to="/admin/scholarships" className={linkClass}>
                   Manage Scholarships
@@ -51,9 +51,11 @@ export default function Navbar() {
 
             <div className="flex items-center gap-3 pl-3 border-l border-slate-200">
               <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-medium capitalize">
-                {profile.role}
+                {role}
               </span>
-              <span className="text-slate-700 hidden sm:inline">{profile.name}</span>
+              <span className="text-slate-700 hidden sm:inline">
+                {profile?.name || user.displayName || user.email}
+              </span>
               <button
                 onClick={handleLogout}
                 className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition"

@@ -1,6 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
-import { isFirebaseConfigured } from "./firebase/config";
+import { isFirebaseConfigured } from "./lib/firebase";
 import Navbar from "./components/Navbar";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Login from "./pages/Login";
@@ -14,17 +14,17 @@ import AdminApplications from "./pages/AdminApplications";
 
 // Redirects "/" to the right home page depending on login state and role
 function HomeRedirect() {
-  const { user, profile, loading } = useAuth();
+  const { user, role, loading } = useAuth();
 
   if (loading) {
     return <p className="text-center text-slate-500 mt-10">Loading...</p>;
   }
   if (!user) return <Navigate to="/login" replace />;
-  if (!profile) return <p className="text-center text-slate-500 mt-10">Loading profile...</p>;
+  if (!role) return <p className="text-center text-slate-500 mt-10">Loading profile...</p>;
 
   return (
     <Navigate
-      to={profile.role === "admin" ? "/admin/scholarships" : "/scholarships"}
+      to={role === "admin" ? "/admin/scholarships" : "/scholarships"}
       replace
     />
   );

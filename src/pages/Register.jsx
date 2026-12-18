@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import GoogleAuthButton from "../components/GoogleAuthButton";
 import { useAuth } from "../context/AuthContext";
 
 export default function Register() {
-  const { register } = useAuth();
+  const { registerUser } = useAuth();
   const navigate = useNavigate();
 
   const [name, setName] = useState("");
@@ -19,7 +20,7 @@ export default function Register() {
     setSubmitting(true);
 
     try {
-      await register({ name: name.trim(), email: email.trim(), password, role });
+      await registerUser(email.trim(), password, name.trim(), role);
       // Send new students straight to complete their profile; admins to manage scholarships
       navigate(role === "admin" ? "/admin/scholarships" : "/profile");
     } catch (err) {
@@ -101,6 +102,8 @@ export default function Register() {
           {submitting ? "Creating account..." : "Create Account"}
         </button>
       </form>
+
+      <GoogleAuthButton disabled={submitting} onError={setError} />
 
       <p className="text-sm text-slate-600 mt-5 text-center">
         Already registered?{" "}
