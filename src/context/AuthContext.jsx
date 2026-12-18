@@ -94,14 +94,14 @@ export async function loginUser(email, password) {
 }
 
 /**
- * Sign in with Google popup and initialize users/{uid} + students/{uid} on first login.
+ * Sign in with Google popup and initialize users/{uid} (+ students/{uid} if student) on first login.
  */
-export async function loginWithGoogle() {
+export async function loginWithGoogle(role = "student") {
   ensureConfigured({ requireDb: true });
   authSetupInProgress = true;
   try {
     const cred = await signInWithPopup(auth, googleProvider);
-    await ensureAccountDocs(cred.user, { role: "student" });
+    await ensureAccountDocs(cred.user, { role });
     return cred.user;
   } finally {
     authSetupInProgress = false;
@@ -272,13 +272,13 @@ export function AuthProvider({ children }) {
     return firebaseUser;
   }
 
-  async function handleLoginWithGoogle() {
+  async function handleLoginWithGoogle(role = "student") {
     if (!isFirebaseConfigured) {
       throw new Error(
         "Google Sign-In requires Firebase credentials in .env. Use Demo Login below or add .env."
       );
     }
-    const firebaseUser = await loginWithGoogle();
+    const firebaseUser = await loginWithGoogle(role);
     await loadUserProfile(firebaseUser.uid);
     return firebaseUser;
   }

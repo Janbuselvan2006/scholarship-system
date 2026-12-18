@@ -5,7 +5,7 @@ import { formatAuthError, useAuth } from "../context/AuthContext";
 /**
  * Shared Google Sign-In button with divider for Login and Register pages.
  */
-export default function GoogleAuthButton({ disabled = false, onError }) {
+export default function GoogleAuthButton({ disabled = false, onError, role = "student" }) {
   const { loginWithGoogle } = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
@@ -14,7 +14,7 @@ export default function GoogleAuthButton({ disabled = false, onError }) {
     onError?.("");
     setLoading(true);
     try {
-      await loginWithGoogle();
+      await loginWithGoogle(role);
       navigate("/");
     } catch (err) {
       onError?.(formatAuthError(err, "Failed to sign in with Google."));

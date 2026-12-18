@@ -101,7 +101,7 @@ export default function Register() {
         </button>
       </form>
 
-      <GoogleAuthButton disabled={submitting} onError={setError} />
+      <GoogleAuthButton disabled={submitting} onError={setError} role={role} />
 
       <p className="text-sm text-slate-600 mt-5 text-center">
         Already registered?{" "}
