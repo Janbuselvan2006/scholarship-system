@@ -5,7 +5,13 @@ import { formatAuthError, useAuth } from "../context/AuthContext";
 /**
  * Shared Google Sign-In button with divider for Login and Register pages.
  */
-export default function GoogleAuthButton({ disabled = false, onError, role = "student" }) {
+export default function GoogleAuthButton({
+  disabled = false,
+  onError,
+  role = "student",
+  showDivider = true,
+  label = "Continue with Google",
+}) {
   const { loginWithGoogle } = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
@@ -24,18 +30,20 @@ export default function GoogleAuthButton({ disabled = false, onError, role = "st
   }
 
   return (
-    <div className="mt-5">
-      <div className="flex items-center gap-3 mb-4">
-        <div className="h-px flex-1 bg-slate-200" />
-        <span className="text-xs uppercase tracking-wide text-slate-400">or</span>
-        <div className="h-px flex-1 bg-slate-200" />
-      </div>
+    <div className={showDivider ? "mt-5" : ""}>
+      {showDivider && (
+        <div className="flex items-center gap-3 mb-4">
+          <div className="h-px flex-1 bg-slate-200" />
+          <span className="text-xs uppercase tracking-wide text-slate-400">or</span>
+          <div className="h-px flex-1 bg-slate-200" />
+        </div>
+      )}
 
       <button
         type="button"
         onClick={handleGoogleSignIn}
         disabled={disabled || loading}
-        className="w-full py-2.5 px-4 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium flex items-center justify-center gap-2.5 transition disabled:opacity-60"
+        className="w-full py-2.5 px-4 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold flex items-center justify-center gap-2.5 shadow-sm transition disabled:opacity-60"
       >
         <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
           <path
@@ -55,7 +63,7 @@ export default function GoogleAuthButton({ disabled = false, onError, role = "st
             d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
           />
         </svg>
-        {loading ? "Signing in with Google..." : "Continue with Google"}
+        {loading ? "Signing in with Google..." : label}
       </button>
     </div>
   );

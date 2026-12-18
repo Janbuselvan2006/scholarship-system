@@ -1,4 +1,14 @@
-import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  where,
+} from "firebase/firestore";
 import {
   createApplication,
   createScholarship,
@@ -28,9 +38,20 @@ import {
 } from "./demoStore";
 
 /**
- * Unified data service: delegates to src/lib/db.js (Firestore + Storage) when
+ * Unified data service: delegates to src/lib/db.js (Firestore + onSnapshot) when
  * configured, and falls back to localStorage Demo Mode when .env is missing.
  */
+
+function subscribeDemoStore(getter, callback) {
+  callback(getter());
+  const handler = () => callback(getter());
+  window.addEventListener("demo-store-updated", handler);
+  window.addEventListener("storage", handler);
+  return () => {
+    window.removeEventListener("demo-store-updated", handler);
+    window.removeEventListener("storage", handler);
+  };
+}
 
 export async function saveStudentProfile(uid, updates) {
   if (!isFirebaseConfigured) {
@@ -48,7 +69,6 @@ export async function saveStudentProfile(uid, updates) {
   }
 }
 
-// Keep alias so callers using either name stay compatible
 export const saveUserProfile = saveStudentProfile;
 
 export async function toggleSavedScholarship(uid, currentSaved = [], scholarshipId) {
@@ -67,11 +87,43 @@ export async function getScholarships() {
   return listScholarships();
 }
 
+export function subscribeScholarships(callback, onError) {
+  if (!isFirebaseConfigured) {
+    return subscribeDemoStore(getDemoScholarships, callback);
+  }
+  return onSnapshot(
+    collection(db, "scholarships"),
+    (snap) => {
+      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      callback(list);
+    },
+    (err) => {
+      onError?.(err);
+    }
+  );
+}
+
 export async function getScholarshipById(id) {
   if (!isFirebaseConfigured) {
     return getDemoScholarships().find((s) => s.id === id) || null;
   }
   return getScholarship(id);
+}
+
+export function subscribeScholarshipById(id, callback, onError) {
+  if (!isFirebaseConfigured) {
+    return subscribeDemoStore(
+      () => getDemoScholarships().find((s) => s.id === id) || null,
+      callback
+    );
+  }
+  return onSnapshot(
+    doc(db, "scholarships", id),
+    (snap) => {
+      callback(snap.exists() ? { id: snap.id, ...snap.data() } : null);
+    },
+    (err) => onError?.(err)
+  );
 }
 
 export async function saveScholarship(id, data) {
@@ -91,12 +143,41 @@ export async function saveScholarship(id, data) {
   }
 }
 
+/**
+ * Deletes a scholarship and clears any stale links to it in banners (and demo saved lists).
+ */
 export async function deleteScholarship(id) {
   if (!isFirebaseConfigured) {
     saveDemoScholarships(getDemoScholarships().filter((s) => s.id !== id));
+    // Clean up savedScholarships & banners in Demo Mode so deletions reflect everywhere
+    const users = getDemoUsers().map((u) =>
+      Array.isArray(u.savedScholarships)
+        ? { ...u, savedScholarships: u.savedScholarships.filter((sid) => sid !== id) }
+        : u
+    );
+    saveDemoUsers(users);
+
+    const banners = getDemoBanners().map((b) =>
+      b.scholarshipId === id ? { ...b, scholarshipId: "" } : b
+    );
+    saveDemoBanners(banners);
     return;
   }
+
   await deleteScholarshipDoc(id);
+
+  // Unlink deleted scholarship from any banner slide cleanly
+  try {
+    const bannerSnap = await getDoc(doc(db, "settings", "banners"));
+    if (bannerSnap.exists() && Array.isArray(bannerSnap.data().slides)) {
+      const cleaned = bannerSnap
+        .data()
+        .slides.map((s) => (s.scholarshipId === id ? { ...s, scholarshipId: "" } : s));
+      await setDoc(doc(db, "settings", "banners"), { slides: cleaned });
+    }
+  } catch {
+    // Non-fatal if banner cleanup has no custom slides yet
+  }
 }
 
 export async function seedSampleScholarships() {
@@ -118,14 +199,46 @@ function getAppTimestampSeconds(app) {
   return (app.submittedAt || app.appliedAt)?.seconds || 0;
 }
 
+function sortAppsNewest(list, isDemo) {
+  if (isDemo) {
+    return [...list].sort(
+      (a, b) => (b.submittedAtMs || b.appliedAtMs || 0) - (a.submittedAtMs || a.appliedAtMs || 0)
+    );
+  }
+  return [...list].sort((a, b) => getAppTimestampSeconds(b) - getAppTimestampSeconds(a));
+}
+
 export async function getStudentApplications(studentId) {
   if (!isFirebaseConfigured) {
-    return getDemoApplications()
-      .filter((a) => a.studentId === studentId)
-      .sort((a, b) => (b.submittedAtMs || b.appliedAtMs || 0) - (a.submittedAtMs || a.appliedAtMs || 0));
+    return sortAppsNewest(
+      getDemoApplications().filter((a) => a.studentId === studentId),
+      true
+    );
   }
   const list = await listApplications({ studentId });
-  return list.sort((a, b) => getAppTimestampSeconds(b) - getAppTimestampSeconds(a));
+  return sortAppsNewest(list, false);
+}
+
+export function subscribeStudentApplications(studentId, callback, onError) {
+  if (!isFirebaseConfigured) {
+    return subscribeDemoStore(
+      () =>
+        sortAppsNewest(
+          getDemoApplications().filter((a) => a.studentId === studentId),
+          true
+        ),
+      callback
+    );
+  }
+  const q = query(collection(db, "applications"), where("studentId", "==", studentId));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      callback(sortAppsNewest(list, false));
+    },
+    (err) => onError?.(err)
+  );
 }
 
 export async function hasAppliedToScholarship(studentId, scholarshipId) {
@@ -140,12 +253,32 @@ export async function hasAppliedToScholarship(studentId, scholarshipId) {
 
 export async function getAllApplications() {
   if (!isFirebaseConfigured) {
-    return getDemoApplications().sort(
-      (a, b) => (b.submittedAtMs || b.appliedAtMs || 0) - (a.submittedAtMs || a.appliedAtMs || 0)
-    );
+    return sortAppsNewest(getDemoApplications(), true);
   }
   const list = await listApplications();
-  return list.sort((a, b) => getAppTimestampSeconds(b) - getAppTimestampSeconds(a));
+  return sortAppsNewest(list, false);
+}
+
+export function subscribeAllApplications(callback, onError) {
+  if (!isFirebaseConfigured) {
+    return subscribeDemoStore(() => sortAppsNewest(getDemoApplications(), true), callback);
+  }
+  return onSnapshot(
+    collection(db, "applications"),
+    (snap) => {
+      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      callback(sortAppsNewest(list, false));
+    },
+    (err) => onError?.(err)
+  );
+}
+
+export async function deleteApplication(appId) {
+  if (!isFirebaseConfigured) {
+    saveDemoApplications(getDemoApplications().filter((a) => a.id !== appId));
+    return;
+  }
+  await deleteDoc(doc(db, "applications", appId));
 }
 
 export async function uploadDocument(userId, scholarshipId, file, onProgress) {
@@ -227,6 +360,26 @@ export async function getBanners() {
     return snap.data().slides;
   }
   return DEFAULT_BANNERS;
+}
+
+export function subscribeBanners(callback, onError) {
+  if (!isFirebaseConfigured) {
+    return subscribeDemoStore(getDemoBanners, callback);
+  }
+  return onSnapshot(
+    doc(db, "settings", "banners"),
+    (snap) => {
+      if (snap.exists() && Array.isArray(snap.data().slides) && snap.data().slides.length > 0) {
+        callback(snap.data().slides);
+      } else {
+        callback(DEFAULT_BANNERS);
+      }
+    },
+    (err) => {
+      onError?.(err);
+      callback(DEFAULT_BANNERS);
+    }
+  );
 }
 
 export async function saveBanners(slides) {

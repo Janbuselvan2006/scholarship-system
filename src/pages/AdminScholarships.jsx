@@ -4,10 +4,10 @@ import ScholarshipForm from "../components/ScholarshipForm";
 import { formatCurrency } from "../utils/constants";
 import {
   deleteScholarship,
-  getBanners,
-  getScholarships,
   saveScholarship,
   seedSampleScholarships,
+  subscribeBanners,
+  subscribeScholarships,
 } from "../utils/dataService";
 import { extractScholarshipCriteria, isScholarshipActive } from "../utils/eligibility";
 
@@ -20,19 +20,18 @@ export default function AdminScholarships() {
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
 
-  async function fetchData() {
-    setLoading(true);
-    try {
-      const [list, slides] = await Promise.all([getScholarships(), getBanners()]);
-      setScholarships(list);
-      setBanners(slides);
-    } finally {
-      setLoading(false);
-    }
-  }
-
   useEffect(() => {
-    fetchData();
+    setLoading(true);
+    const unsubScholarships = subscribeScholarships((list) => {
+      setScholarships(list);
+      setLoading(false);
+    });
+    const unsubBanners = subscribeBanners(setBanners);
+
+    return () => {
+      unsubScholarships();
+      unsubBanners();
+    };
   }, []);
 
   async function handleSave(formData) {
@@ -41,23 +40,22 @@ export default function AdminScholarships() {
       await saveScholarship(editing?.id || null, formData);
       setShowForm(false);
       setEditing(null);
-      await fetchData();
     } finally {
       setSaving(false);
     }
   }
 
   async function handleDelete(id) {
-    if (!window.confirm("Delete this scholarship?")) return;
+    if (!window.confirm("Delete this scholarship? It will immediately disappear for students.")) {
+      return;
+    }
     await deleteScholarship(id);
-    setScholarships((prev) => prev.filter((s) => s.id !== id));
   }
 
   async function handleSeedSamples() {
     setSaving(true);
     try {
       await seedSampleScholarships();
-      await fetchData();
     } finally {
       setSaving(false);
     }

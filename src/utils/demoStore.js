@@ -85,6 +85,9 @@ export function readList(key, fallback) {
 
 export function writeList(key, value) {
   localStorage.setItem(key, JSON.stringify(value));
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("demo-store-updated", { detail: { key } }));
+  }
 }
 
 export function getDemoUsers() {

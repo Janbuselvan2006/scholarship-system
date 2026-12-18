@@ -5,16 +5,19 @@ import BannerManager from "../components/BannerManager";
 import FilterSidebar from "../components/FilterSidebar";
 import HeroCarousel from "../components/HeroCarousel";
 import ScholarshipCard from "../components/ScholarshipCard";
+import { formatCurrency } from "../utils/constants";
 import {
-  getBanners,
-  getScholarships,
-  getStudentApplications,
+  subscribeBanners,
+  subscribeScholarships,
+  subscribeStudentApplications,
   toggleSavedScholarship,
 } from "../utils/dataService";
 import {
   checkEligibility,
+  computeProfileMatchScore,
   extractScholarshipCriteria,
   getRecommendedScholarships,
+  getStudentPercentage,
   isProfileComplete,
   isScholarshipActive,
 } from "../utils/eligibility";
@@ -31,7 +34,7 @@ export default function Scholarships() {
   const [loading, setLoading] = useState(true);
 
   // Buddy4Study-style tabs, sorting & filters
-  const [activeTab, setActiveTab] = useState("Live");
+  const [activeTab, setActiveTab] = useState("All");
   const [sortBy, setSortBy] = useState("recent"); // "recent" | "deadline"
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("All");
@@ -41,29 +44,51 @@ export default function Scholarships() {
   const [stateFilter, setStateFilter] = useState("All");
   const [onlyEligible, setOnlyEligible] = useState(false);
 
+  // Real-time subscriptions so admin additions, edits, and deletions reflect immediately
   useEffect(() => {
-    async function fetchData() {
-      try {
-        const [allScholarships, bannerSlides] = await Promise.all([
-          getScholarships(),
-          getBanners(),
-        ]);
-        setScholarships(allScholarships.filter(isScholarshipActive));
-        setBanners(bannerSlides);
+    setLoading(true);
+    const unsubScholarships = subscribeScholarships((all) => {
+      setScholarships(all.filter(isScholarshipActive));
+      setLoading(false);
+    });
+    const unsubBanners = subscribeBanners(setBanners);
 
-        if (user && profile?.role === "student") {
-          const apps = await getStudentApplications(user.uid);
-          setAppliedIds(new Set(apps.map((a) => a.scholarshipId)));
-        }
-      } finally {
-        setLoading(false);
-      }
+    let unsubApps = () => {};
+    if (user && profile?.role === "student") {
+      unsubApps = subscribeStudentApplications(user.uid, (apps) => {
+        setAppliedIds(new Set(apps.map((a) => a.scholarshipId)));
+      });
+    } else {
+      setAppliedIds(new Set());
     }
 
-    fetchData();
+    return () => {
+      unsubScholarships();
+      unsubBanners();
+      unsubApps();
+    };
   }, [user, profile?.role]);
 
-  const savedIds = profile?.savedScholarships || [];
+  // Filter saved IDs to only scholarships that still exist (removes deleted ones)
+  const activeScholarshipIds = useMemo(
+    () => new Set(scholarships.map((s) => s.id)),
+    [scholarships]
+  );
+  const savedIds = useMemo(
+    () => (profile?.savedScholarships || []).filter((id) => activeScholarshipIds.has(id)),
+    [profile?.savedScholarships, activeScholarshipIds]
+  );
+
+  // Clean banner links if linked scholarship was deleted
+  const safeBanners = useMemo(
+    () =>
+      banners.map((b) =>
+        b.scholarshipId && !activeScholarshipIds.has(b.scholarshipId)
+          ? { ...b, scholarshipId: "" }
+          : b
+      ),
+    [banners, activeScholarshipIds]
+  );
 
   async function handleToggleSave(scholarshipId) {
     if (!user) return;
@@ -88,6 +113,8 @@ export default function Scholarships() {
     setOnlyEligible(false);
   }
 
+  const profileComplete = isStudent && isProfileComplete(profile);
+
   const recommended = useMemo(() => {
     if (!isStudent) return [];
     return getRecommendedScholarships(profile, scholarships);
@@ -95,13 +122,19 @@ export default function Scholarships() {
 
   const topMatchId = recommended[0]?.scholarship?.id || null;
 
-  const scoreMap = useMemo(() => {
+  // Profile-based match score computed for every scholarship when student profile is complete
+  const evaluationMap = useMemo(() => {
     const map = new Map();
-    for (const item of recommended) {
-      map.set(item.scholarship.id, item.matchScore);
+    if (!isStudent) return map;
+    for (const s of scholarships) {
+      const eligibility = checkEligibility(profile, s);
+      const matchScore = profileComplete
+        ? computeProfileMatchScore(profile, s, eligibility)
+        : undefined;
+      map.set(s.id, { eligibility, matchScore });
     }
     return map;
-  }, [recommended]);
+  }, [isStudent, profile, profileComplete, scholarships]);
 
   // Tab counts
   const liveCount = scholarships.filter((s) => (s.statusTag || "Live") === "Live").length;
@@ -114,7 +147,8 @@ export default function Scholarships() {
       .map((s) => ({
         scholarship: s,
         criteria: extractScholarshipCriteria(s),
-        eligibility: isStudent ? checkEligibility(profile, s) : null,
+        eligibility: evaluationMap.get(s.id)?.eligibility ?? null,
+        matchScore: evaluationMap.get(s.id)?.matchScore,
       }))
       .filter(({ scholarship, criteria, eligibility }) => {
         if (activeTab === "Live" && (scholarship.statusTag || "Live") !== "Live") {
@@ -167,19 +201,21 @@ export default function Scholarships() {
       );
     }
 
-    // When logged in as student, float highest-matched eligible scholarships first
-    if (isStudent) {
-      return [...list].sort(
-        (a, b) =>
-          (scoreMap.get(b.scholarship.id) || 0) - (scoreMap.get(a.scholarship.id) || 0)
-      );
+    // When logged in as student with complete profile, sort eligible & highest match scores first
+    if (profileComplete) {
+      return [...list].sort((a, b) => {
+        const eligibleDiff = Number(Boolean(b.eligibility?.eligible)) - Number(Boolean(a.eligibility?.eligible));
+        if (eligibleDiff !== 0) return eligibleDiff;
+        return (b.matchScore || 0) - (a.matchScore || 0);
+      });
     }
 
     return list;
   }, [
     scholarships,
+    evaluationMap,
     isStudent,
-    profile,
+    profileComplete,
     activeTab,
     savedIds,
     typeFilter,
@@ -190,14 +226,15 @@ export default function Scholarships() {
     onlyEligible,
     search,
     sortBy,
-    scoreMap,
   ]);
+
+  const studentPct = getStudentPercentage(profile);
 
   return (
     <div className="space-y-8">
       {/* Buddy4Study-style Live Scholarships Carousel + Search */}
       <HeroCarousel
-        slides={banners}
+        slides={safeBanners}
         search={search}
         onSearchChange={setSearch}
         isAdmin={isAdmin}
@@ -213,12 +250,12 @@ export default function Scholarships() {
         />
       )}
 
-      {/* Incomplete profile prompt for logged-in students */}
-      {isStudent && !isProfileComplete(profile) && (
+      {/* Student Profile Status / Live Match Summary */}
+      {isStudent && !profileComplete && (
         <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-4 flex-wrap">
           <div className="text-sm text-amber-900">
-            <span className="font-semibold">Complete your profile</span> (marks, family income,
-            category, course) to highlight matching scholarships automatically.
+            <span className="font-semibold">Complete your profile</span> (percentage, family
+            income, category, course) to calculate personalized match scores on every scholarship.
           </div>
           <Link
             to="/profile"
@@ -226,6 +263,35 @@ export default function Scholarships() {
           >
             Update Profile
           </Link>
+        </div>
+      )}
+
+      {profileComplete && (
+        <div className="bg-white border border-blue-200 rounded-xl p-4 shadow-sm flex items-center justify-between gap-4 flex-wrap">
+          <div className="space-y-1">
+            <p className="text-xs font-semibold uppercase tracking-wide text-blue-800">
+              Scores Calculated From Your Profile
+            </p>
+            <p className="text-sm text-slate-700">
+              <span className="font-semibold">{studentPct}%</span> Marks • Income{" "}
+              <span className="font-semibold">{formatCurrency(profile.familyIncome)}</span> •{" "}
+              <span className="font-semibold">{profile.category}</span> •{" "}
+              <span className="font-semibold">{profile.course}</span> •{" "}
+              <span>{profile.state || "All India"}</span> •{" "}
+              <span>{profile.gender || "All"}</span>
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
+              {recommended.length} Eligible {recommended.length === 1 ? "Match" : "Matches"}
+            </span>
+            <Link
+              to="/profile"
+              className="px-3.5 py-1.5 rounded-lg bg-blue-900 hover:bg-blue-950 text-white text-xs font-semibold"
+            >
+              Edit Profile
+            </Link>
+          </div>
         </div>
       )}
 
@@ -326,7 +392,7 @@ export default function Scholarships() {
                     : "bg-white text-blue-800 border-blue-200"
                 }`}
               >
-                Recently Posted
+                {profileComplete ? "Best Match" : "Recently Posted"}
               </button>
               <button
                 type="button"
@@ -358,7 +424,7 @@ export default function Scholarships() {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 pt-2">
-              {filtered.map(({ scholarship, eligibility }, idx) => {
+              {filtered.map(({ scholarship, eligibility, matchScore }, idx) => {
                 const isTopMatch =
                   (isStudent && topMatchId === scholarship.id) ||
                   (!isStudent && idx === 0);
@@ -367,13 +433,16 @@ export default function Scholarships() {
                     key={scholarship.id}
                     scholarship={scholarship}
                     eligibility={eligibility}
-                    matchScore={scoreMap.get(scholarship.id)}
+                    matchScore={matchScore}
                     alreadyApplied={appliedIds.has(scholarship.id)}
                     isSaved={savedIds.includes(scholarship.id)}
                     onToggleSave={isStudent ? handleToggleSave : undefined}
                     isLoggedIn={isStudent}
                     highlighted={isTopMatch}
-                    featured={isTopMatch || (scoreMap.get(scholarship.id) || 0) >= 75}
+                    featured={
+                      isTopMatch ||
+                      (isStudent && Boolean(eligibility?.eligible) && (matchScore || 0) >= 75)
+                    }
                   />
                 );
               })}

@@ -3,19 +3,20 @@ import { Link, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { formatCurrency, getDeadlineBadge } from "../utils/constants";
 import {
-  getScholarshipById,
   hasAppliedToScholarship,
+  subscribeScholarshipById,
   toggleSavedScholarship,
 } from "../utils/dataService";
 import {
   checkEligibility,
+  computeProfileMatchScore,
   extractScholarshipCriteria,
   getScholarshipDocs,
   getStudentPercentage,
 } from "../utils/eligibility";
 
 /**
- * Buddy4Study-style Scholarship Details page with:
+ * Buddy4Study-style Scholarship Details page with real-time updates:
  * - About the Program
  * - Eligibility Criteria (bullets + live student profile check)
  * - Benefits
@@ -31,29 +32,28 @@ export default function ScholarshipDetails() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    async function load() {
-      try {
-        const item = await getScholarshipById(scholarshipId);
-        setScholarship(item);
+    setLoading(true);
+    const unsubscribe = subscribeScholarshipById(scholarshipId, (item) => {
+      setScholarship(item);
+      setLoading(false);
+    });
 
-        if (user && profile?.role === "student") {
-          const applied = await hasAppliedToScholarship(user.uid, scholarshipId);
-          setAlreadyApplied(applied);
-        }
-      } finally {
-        setLoading(false);
-      }
+    if (user && profile?.role === "student") {
+      hasAppliedToScholarship(user.uid, scholarshipId).then(setAlreadyApplied);
     }
-    load();
+
+    return () => unsubscribe();
   }, [scholarshipId, user, profile?.role]);
 
   if (loading) return <p className="text-slate-500">Loading scholarship details...</p>;
 
   if (!scholarship) {
     return (
-      <div className="bg-white border border-slate-200 rounded-xl p-8 text-center">
-        <p className="text-slate-700 mb-3">Scholarship not found.</p>
-        <Link to="/scholarships" className="text-blue-700 font-semibold underline">
+      <div className="bg-white border border-slate-200 rounded-xl p-8 text-center space-y-3">
+        <p className="text-slate-700 font-medium">
+          This scholarship was not found or has been removed by an admin.
+        </p>
+        <Link to="/scholarships" className="inline-block text-blue-700 font-semibold underline">
           Browse All Scholarships
         </Link>
       </div>
@@ -62,6 +62,9 @@ export default function ScholarshipDetails() {
 
   const isStudent = user && profile?.role === "student";
   const eligibility = isStudent ? checkEligibility(profile, scholarship) : null;
+  const matchScore = isStudent
+    ? computeProfileMatchScore(profile, scholarship, eligibility)
+    : undefined;
   const criteria = extractScholarshipCriteria(scholarship);
   const requiredDocs = getScholarshipDocs(scholarship);
   const studentPct = getStudentPercentage(profile);
@@ -77,13 +80,19 @@ export default function ScholarshipDetails() {
   const criteriaRows = [
     {
       label: "Minimum Marks",
-      required: `${scholarship.minMarks}% or above`,
-      yours: isStudent ? `${profile.marks || "—"}%` : "Login to check",
-      passed: eligibility?.checks?.marks,
+      required:
+        criteria.minPercentage !== ""
+          ? `${criteria.minPercentage}% or above in previous qualifying exam`
+          : "No minimum percentage",
+      yours: isStudent ? (studentPct !== "" ? `${studentPct}%` : "—") : "Login to check",
+      passed: eligibility?.checks?.percentage,
     },
     {
       label: "Annual Family Income",
-      required: `Up to ${formatCurrency(scholarship.maxIncome)}`,
+      required:
+        criteria.maxIncome !== ""
+          ? `Up to ${formatCurrency(criteria.maxIncome)} from all sources`
+          : "No income limit",
       yours: isStudent ? formatCurrency(profile.familyIncome) : "Login to check",
       passed: eligibility?.checks?.familyIncome,
     },
@@ -95,41 +104,41 @@ export default function ScholarshipDetails() {
     },
     {
       label: "Course / Level",
-      required: (scholarship.eligibleCourses || ["All"]).join(", "),
+      required: criteria.eligibleCourses.join(", "),
       yours: isStudent ? profile.course || "—" : "Login to check",
       passed: eligibility?.checks?.course,
     },
     {
       label: "State / Region",
-      required: scholarship.state || "All India",
+      required: criteria.state,
       yours: isStudent ? profile.state || "All India" : "Login to check",
       passed: eligibility?.checks?.state,
     },
     {
-      label: "Gender",
-      required: scholarship.gender || "All",
+      label: "Gender / Identity",
+      required: criteria.gender,
       yours: isStudent ? profile.gender || "All" : "Login to check",
       passed: eligibility?.checks?.gender,
     },
     ...(criteria.requireDisability
       ? [
-        {
-          label: "Disability (PwD)",
-          required: "Yes",
-          yours: isStudent ? (profile.disability ? "Yes" : "No") : "Login to check",
-          passed: eligibility?.checks?.disability,
-        },
-      ]
+          {
+            label: "Disability (PwD)",
+            required: "Yes",
+            yours: isStudent ? (profile.disability ? "Yes" : "No") : "Login to check",
+            passed: eligibility?.checks?.disability,
+          },
+        ]
       : []),
     ...(criteria.requireFirstGen
       ? [
-        {
-          label: "First-Gen Learner",
-          required: "Yes",
-          yours: isStudent ? (profile.firstGenLearner ? "Yes" : "No") : "Login to check",
-          passed: eligibility?.checks?.firstGenLearner,
-        },
-      ]
+          {
+            label: "First-Gen Learner",
+            required: "Yes",
+            yours: isStudent ? (profile.firstGenLearner ? "Yes" : "No") : "Login to check",
+            passed: eligibility?.checks?.firstGenLearner,
+          },
+        ]
       : []),
   ];
 
@@ -202,6 +211,11 @@ export default function ScholarshipDetails() {
                 {scholarship.scholarshipType}
               </span>
             )}
+            {isStudent && matchScore !== undefined && (
+              <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500 text-white">
+                {matchScore}% Profile Match
+              </span>
+            )}
           </div>
 
           {isStudent && (
@@ -218,7 +232,7 @@ export default function ScholarshipDetails() {
           <h1 className="text-2xl sm:text-3xl font-bold leading-tight">{scholarship.title}</h1>
           <p className="text-sm text-blue-100 mt-1">
             Offered by <span className="font-semibold text-white">{scholarship.provider}</span> •{" "}
-            {scholarship.state || "All India"}
+            {criteria.state}
           </p>
         </div>
 
@@ -280,9 +294,7 @@ export default function ScholarshipDetails() {
           </div>
           <div className="bg-slate-50 rounded-lg p-3 border border-slate-100">
             <span className="text-slate-500 block">Target Region</span>
-            <span className="font-semibold text-slate-900">
-              {scholarship.state || "All India"}
-            </span>
+            <span className="font-semibold text-slate-900">{criteria.state}</span>
           </div>
         </div>
       </section>
@@ -296,10 +308,11 @@ export default function ScholarshipDetails() {
           <h2 className="text-lg font-bold text-blue-900">Eligibility Criteria</h2>
           {isStudent && (
             <span
-              className={`px-3 py-1 rounded-full text-xs font-semibold ${eligibility.eligible
+              className={`px-3 py-1 rounded-full text-xs font-semibold ${
+                eligibility.eligible
                   ? "bg-emerald-100 text-emerald-800"
                   : "bg-rose-100 text-rose-800"
-                }`}
+              }`}
             >
               {eligibility.eligible ? "✓ You Meet All Criteria" : "Criteria Not Met"}
             </span>

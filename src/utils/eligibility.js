@@ -141,12 +141,18 @@ function getStudentFieldValue(student, field) {
 function evaluateSingleRule(student, rule) {
   const actual = getStudentFieldValue(student, rule.field);
 
-  // State and gender rules only restrict students when specified, matching Buddy4Study defaults
-  if (rule.field === "state" && (!actual || actual === "All India")) {
-    return true;
+  // If scholarship explicitly restricts state or gender, require the student's profile to match
+  if (rule.field === "state") {
+    const allowed = Array.isArray(rule.value) ? rule.value : [rule.value];
+    if (allowed.includes("All") || allowed.includes("All India")) return true;
+    if (!actual || actual === "All India") return false;
+    return allowed.includes(actual);
   }
-  if (rule.field === "gender" && (!actual || actual === "All")) {
-    return true;
+
+  if (rule.field === "gender") {
+    if (!rule.value || rule.value === "All") return true;
+    if (!actual || actual === "All") return false;
+    return actual === rule.value;
   }
 
   const evaluate = OPERATORS[rule.op];
@@ -171,9 +177,13 @@ function formatFailReason(rule, actual) {
     case "course":
       return `Restricted to courses: ${rule.value.join(", ")}.`;
     case "state":
-      return `Restricted to students from ${rule.value.join(", ")}.`;
+      return !actual || actual === "All India"
+        ? `Set your State in Profile (restricted to ${rule.value.join(", ")}).`
+        : `Restricted to students from ${rule.value.join(", ")} (yours: ${actual}).`;
     case "gender":
-      return `Open only for ${rule.value} applicants.`;
+      return !actual || actual === "All"
+        ? `Set your Gender in Profile (open only for ${rule.value} applicants).`
+        : `Open only for ${rule.value} applicants (yours: ${actual}).`;
     case "yearOfStudy":
       return !hasValue(actual)
         ? "Update your Year of Study in your profile to check this rule."
@@ -237,15 +247,61 @@ export function checkEligibility(student, scholarship) {
 }
 
 /**
+ * Compute a profile-based match score (0–100%) for any scholarship when profile is complete.
+ * Eligible scholarships score 70–100%; partially matching scholarships score proportionally lower.
+ */
+export function computeProfileMatchScore(student, scholarship, eligibilityResult) {
+  if (!isProfileComplete(student)) return undefined;
+
+  const eligibility = eligibilityResult || checkEligibility(student, scholarship);
+  const studentPct = Number(getStudentPercentage(student));
+  const studentIncome = Number(student.familyIncome);
+  const criteria = extractScholarshipCriteria(scholarship);
+
+  const coreChecks = [
+    eligibility.checks.percentage,
+    eligibility.checks.familyIncome,
+    eligibility.checks.category,
+    eligibility.checks.course,
+    eligibility.checks.state,
+    eligibility.checks.gender,
+  ];
+  const passedCount = coreChecks.filter(Boolean).length;
+
+  // Base 0–70 points strictly from rule alignment
+  let score = Math.round((passedCount / coreChecks.length) * 70);
+
+  // Academic margin bonus (0–15 pts)
+  if (eligibility.checks.percentage) {
+    if (hasValue(criteria.minPercentage)) {
+      const pctBuffer = Math.max(0, studentPct - Number(criteria.minPercentage));
+      score += Math.min(15, 5 + Math.round(pctBuffer * 0.4));
+    } else {
+      score += Math.min(15, Math.round((studentPct / 100) * 15));
+    }
+  }
+
+  // Financial need alignment bonus (0–15 pts)
+  if (eligibility.checks.familyIncome) {
+    const maxInc = Number(criteria.maxIncome || 0);
+    if (maxInc > 0) {
+      const incomeRatio = Math.max(0, (maxInc - studentIncome) / maxInc);
+      score += Math.min(15, 3 + Math.round(incomeRatio * 12));
+    } else {
+      score += 10;
+    }
+  }
+
+  return Math.max(5, Math.min(100, score));
+}
+
+/**
  * Score and rank active, non-expired, eligible scholarships for recommendations.
  */
 export function getRecommendedScholarships(student, scholarships) {
   if (!isProfileComplete(student) || !scholarships?.length) return [];
 
-  const studentPct = Number(getStudentPercentage(student));
-  const studentIncome = Number(student.familyIncome);
   const today = new Date().toISOString().split("T")[0];
-
   const scored = [];
 
   for (const scholarship of scholarships) {
@@ -261,29 +317,10 @@ export function getRecommendedScholarships(student, scholarships) {
     const eligibility = checkEligibility(student, scholarship);
     if (!eligibility.eligible) continue;
 
-    const criteria = extractScholarshipCriteria(scholarship);
-    let score = 60;
-
-    if (hasValue(criteria.minPercentage)) {
-      const pctBuffer = Math.max(0, studentPct - Number(criteria.minPercentage));
-      score += Math.min(15, Math.round(pctBuffer * 0.5));
-    }
-
-    const maxInc = Number(criteria.maxIncome || 0);
-    if (maxInc > 0) {
-      const incomeRatio = Math.max(0, (maxInc - studentIncome) / maxInc);
-      score += Math.round(incomeRatio * 15);
-    }
-
-    if (!criteria.eligibleCategories.includes("All")) score += 5;
-    if (!criteria.eligibleCourses.includes("All")) score += 5;
-    if (criteria.eligibleStates.length > 0) score += 5;
-    if (criteria.requireDisability || criteria.requireFirstGen) score += 5;
-
     scored.push({
       scholarship,
       eligibility,
-      matchScore: Math.min(100, score),
+      matchScore: computeProfileMatchScore(student, scholarship, eligibility),
     });
   }
 

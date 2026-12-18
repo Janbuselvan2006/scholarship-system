@@ -4,8 +4,8 @@ import { extractScholarshipCriteria } from "../utils/eligibility";
 
 /**
  * Buddy4Study-inspired scholarship card:
- * - Green "Featured" pill + yellow deadline urgency pill
- * - Orange gradient highlight for the top-matched / featured scholarship
+ * - Green "Featured" pill + profile match score badge + yellow deadline urgency pill
+ * - Orange gradient highlight for the top-matched eligible scholarship
  * - Award & Eligibility blocks + View Details / Apply / Save actions
  */
 export default function ScholarshipCard({
@@ -32,39 +32,53 @@ export default function ScholarshipCard({
           : "bg-white text-slate-900 border-slate-200 hover:border-blue-300"
       }`}
     >
-      {/* Floating green Featured / Recommended pill */}
-      {(featured || (matchScore !== undefined && matchScore >= 75)) && (
+      {/* Floating green Best Match / Featured pill */}
+      {(featured || (isLoggedIn && eligibility?.eligible && (matchScore ?? 0) >= 75)) && (
         <span className="absolute -top-2.5 left-4 px-2.5 py-0.5 rounded bg-emerald-600 text-white text-[11px] font-bold shadow-sm">
-          {matchScore !== undefined ? `${matchScore}% Match • Featured` : "Featured"}
+          {highlighted && isLoggedIn ? "Best Match" : "Featured"}
         </span>
       )}
 
       <div className="space-y-3 pt-1">
-        {/* Top row: provider badge + deadline urgency pill */}
+        {/* Top row: provider badge + score + deadline urgency pill */}
         <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
+          <span
+            className={`px-2 py-0.5 rounded text-[11px] font-bold truncate max-w-[140px] ${
+              highlighted ? "bg-white text-orange-600" : "bg-blue-50 text-blue-800"
+            }`}
+            title={scholarship.provider}
+          >
+            {scholarship.provider}
+          </span>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {isLoggedIn && matchScore !== undefined && (
+              <span
+                className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+                  highlighted
+                    ? "bg-white/20 text-white border border-white/30"
+                    : eligibility?.eligible
+                      ? "bg-emerald-100 text-emerald-800"
+                      : "bg-slate-100 text-slate-700"
+                }`}
+              >
+                {matchScore}% Match
+              </span>
+            )}
             <span
-              className={`px-2 py-0.5 rounded text-[11px] font-bold truncate max-w-[140px] ${
-                highlighted ? "bg-white text-orange-600" : "bg-blue-50 text-blue-800"
+              className={`px-2.5 py-0.5 rounded text-[11px] font-bold ${
+                highlighted ? "bg-white text-slate-800" : "bg-amber-300 text-slate-900"
               }`}
             >
-              {scholarship.provider}
+              {deadlineBadge.label}
             </span>
           </div>
-
-          <span
-            className={`shrink-0 px-2.5 py-0.5 rounded text-[11px] font-bold ${
-              highlighted ? "bg-white text-slate-800" : "bg-amber-300 text-slate-900"
-            }`}
-          >
-            {deadlineBadge.label}
-          </span>
         </div>
 
         {/* Title */}
         <Link
           to={`/scholarship/${scholarship.id}`}
-          className={`text-base font-extrabold leading-snug block hover:underline ${
+          className={`text-base font-extrabold leading-snug block hover:underline break-words ${
             highlighted ? "text-white" : "text-slate-900"
           }`}
         >
@@ -103,7 +117,7 @@ export default function ScholarshipCard({
             >
               Eligibility
             </span>
-            <p className={highlighted ? "text-white/95" : "text-slate-700"}>
+            <p className={`break-words ${highlighted ? "text-white/95" : "text-slate-700"}`}>
               {criteria.minPercentage !== "" ? `${criteria.minPercentage}%+` : "Any"} marks •
               Income ≤ {criteria.maxIncome !== "" ? formatCurrency(criteria.maxIncome) : "Any"} •{" "}
               {courses} ({categories})
