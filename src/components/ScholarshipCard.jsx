@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { formatCurrency } from "../utils/constants";
+import { extractScholarshipCriteria } from "../utils/eligibility";
 
 /**
  * Displays a single scholarship with eligibility status, optional match score, and Apply button.
@@ -10,8 +11,9 @@ export default function ScholarshipCard({
   matchScore,
   alreadyApplied,
 }) {
-  const categories = (scholarship.eligibleCategories || ["All"]).join(", ");
-  const courses = (scholarship.eligibleCourses || ["All"]).join(", ");
+  const criteria = extractScholarshipCriteria(scholarship);
+  const categories = criteria.eligibleCategories.join(", ");
+  const courses = criteria.eligibleCourses.join(", ");
 
   return (
     <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm flex flex-col justify-between gap-4">
@@ -45,13 +47,15 @@ export default function ScholarshipCard({
             <span className="font-semibold text-slate-800">{scholarship.deadline || "Open"}</span>
           </div>
           <div>
-            <span className="text-slate-500">Min Marks:</span>{" "}
-            <span className="font-semibold text-slate-800">{scholarship.minMarks}%</span>
+            <span className="text-slate-500">Min Percentage:</span>{" "}
+            <span className="font-semibold text-slate-800">
+              {criteria.minPercentage !== "" ? `${criteria.minPercentage}%` : "Any"}
+            </span>
           </div>
           <div>
             <span className="text-slate-500">Max Income:</span>{" "}
             <span className="font-semibold text-slate-800">
-              {formatCurrency(scholarship.maxIncome)}
+              {criteria.maxIncome !== "" ? formatCurrency(criteria.maxIncome) : "Any"}
             </span>
           </div>
           <div className="col-span-2">
@@ -62,6 +66,28 @@ export default function ScholarshipCard({
             <span className="text-slate-500">Courses:</span>{" "}
             <span className="font-medium text-slate-800">{courses}</span>
           </div>
+          {criteria.eligibleStates.length > 0 && (
+            <div className="col-span-2">
+              <span className="text-slate-500">States:</span>{" "}
+              <span className="font-medium text-slate-800">
+                {criteria.eligibleStates.join(", ")}
+              </span>
+            </div>
+          )}
+          {(criteria.requireDisability || criteria.requireFirstGen) && (
+            <div className="col-span-2 flex flex-wrap gap-1.5 pt-1">
+              {criteria.requireDisability && (
+                <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-medium">
+                  PwD Only
+                </span>
+              )}
+              {criteria.requireFirstGen && (
+                <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-medium">
+                  First-Gen Learner
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Eligibility check feedback */}

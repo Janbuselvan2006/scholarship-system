@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { collection, getDocs, query, where } from "firebase/firestore";
-import { db } from "../firebase/config";
 import { useAuth } from "../context/AuthContext";
+import { listApplications, listScholarships } from "../lib/db";
 import ScholarshipCard from "../components/ScholarshipCard";
 import {
   checkEligibility,
   getRecommendedScholarships,
   isProfileComplete,
+  isScholarshipActive,
 } from "../utils/eligibility";
 
 export default function Scholarships() {
@@ -22,22 +22,13 @@ export default function Scholarships() {
   useEffect(() => {
     async function fetchData() {
       try {
-        // Load all scholarships
-        const scholSnap = await getDocs(collection(db, "scholarships"));
-        const scholList = scholSnap.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
-          .filter((s) => s.isActive !== false);
+        const [allScholarships, studentApps] = await Promise.all([
+          listScholarships(),
+          listApplications({ studentId: user.uid }),
+        ]);
 
-        // Load student's existing applications to prevent duplicates
-        const appQuery = query(
-          collection(db, "applications"),
-          where("studentId", "==", user.uid)
-        );
-        const appSnap = await getDocs(appQuery);
-        const ids = new Set(appSnap.docs.map((d) => d.data().scholarshipId));
-
-        setScholarships(scholList);
-        setAppliedIds(ids);
+        setScholarships(allScholarships.filter(isScholarshipActive));
+        setAppliedIds(new Set(studentApps.map((a) => a.scholarshipId)));
       } finally {
         setLoading(false);
       }
@@ -89,8 +80,8 @@ export default function Scholarships() {
       {!isProfileComplete(profile) && (
         <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-4 flex-wrap">
           <div className="text-sm text-amber-900">
-            <span className="font-semibold">Complete your profile</span> (marks, family income,
-            category, and course) to unlock instant eligibility checks and recommendations.
+            <span className="font-semibold">Complete your profile</span> (percentage, family
+            income, category, and course) to unlock instant eligibility checks and recommendations.
           </div>
           <Link
             to="/profile"
@@ -107,7 +98,7 @@ export default function Scholarships() {
           <div>
             <h2 className="text-xl font-bold text-slate-900">Recommended for You</h2>
             <p className="text-sm text-slate-500">
-              Top scholarships ranked by your marks, family income, category, and course.
+              Top scholarships ranked by your percentage, family income, category, and course.
             </p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">

@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { collection, doc, getDocs, serverTimestamp, updateDoc } from "firebase/firestore";
-import { db } from "../firebase/config";
+import { serverTimestamp } from "firebase/firestore";
+import { useAuth } from "../context/AuthContext";
+import { listApplications, updateApplication } from "../lib/db";
 import { formatCurrency, STATUS_STYLES } from "../utils/constants";
 
 export default function AdminApplications() {
+  const { user } = useAuth();
   const [applications, setApplications] = useState([]);
   const [filter, setFilter] = useState("all");
   const [remarksMap, setRemarksMap] = useState({});
@@ -13,11 +15,14 @@ export default function AdminApplications() {
   async function loadApplications() {
     setLoading(true);
     try {
-      const snap = await getDocs(collection(db, "applications"));
-      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const list = await listApplications();
 
       // Newest first
-      list.sort((a, b) => (b.appliedAt?.seconds || 0) - (a.appliedAt?.seconds || 0));
+      list.sort(
+        (a, b) =>
+          ((b.submittedAt || b.appliedAt)?.seconds || 0) -
+          ((a.submittedAt || a.appliedAt)?.seconds || 0)
+      );
       setApplications(list);
 
       // Initialize editable remarks map
@@ -35,16 +40,23 @@ export default function AdminApplications() {
     loadApplications();
   }, []);
 
-  // Approve or reject an application in Firestore
+  // Approve or reject an application in Firestore (appending to history[])
   async function handleDecision(appId, status) {
     setUpdatingId(appId);
     try {
       const adminRemarks = (remarksMap[appId] || "").trim();
-      await updateDoc(doc(db, "applications", appId), {
-        status,
-        adminRemarks,
-        reviewedAt: serverTimestamp(),
-      });
+      await updateApplication(
+        appId,
+        {
+          status,
+          adminRemarks,
+          reviewedAt: serverTimestamp(),
+        },
+        {
+          by: user?.uid || "admin",
+          note: adminRemarks || `Application ${status}`,
+        }
+      );
 
       setApplications((prev) =>
         prev.map((app) => (app.id === appId ? { ...app, status, adminRemarks } : app))
@@ -122,8 +134,10 @@ export default function AdminApplications() {
               {app.studentSnapshot && (
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-slate-50 p-3 rounded-lg border border-slate-100">
                   <div>
-                    <span className="text-slate-500">Marks:</span>{" "}
-                    <span className="font-semibold">{app.studentSnapshot.marks}%</span>
+                    <span className="text-slate-500">Percentage:</span>{" "}
+                    <span className="font-semibold">
+                      {app.studentSnapshot.percentage ?? app.studentSnapshot.marks}%
+                    </span>
                   </div>
                   <div>
                     <span className="text-slate-500">Income:</span>{" "}

@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
 import { CATEGORIES, COURSES } from "../utils/constants";
+import {
+  extractScholarshipCriteria,
+  getScholarshipDocs,
+  isScholarshipActive,
+} from "../utils/eligibility";
 
 const EMPTY_FORM = {
   title: "",
@@ -7,26 +12,115 @@ const EMPTY_FORM = {
   amount: "",
   deadline: "",
   description: "",
-  minMarks: "",
+  minPercentage: "",
   maxIncome: "",
   eligibleCategories: ["All"],
   eligibleCourses: ["All"],
-  requiredDocumentsText: "Latest Marksheet, Income Certificate",
-  isActive: true,
+  statesText: "",
+  requireDisability: false,
+  requireFirstGen: false,
+  requiredDocsText: "Latest Marksheet, Income Certificate",
+  active: true,
 };
 
+function buildRulesFromForm(form) {
+  const rules = [];
+
+  if (form.minPercentage !== "") {
+    rules.push({
+      field: "percentage",
+      op: ">=",
+      value: Number(form.minPercentage),
+      label: `Minimum ${form.minPercentage}% marks`,
+    });
+  }
+
+  if (form.maxIncome !== "") {
+    rules.push({
+      field: "familyIncome",
+      op: "<=",
+      value: Number(form.maxIncome),
+      label: `Annual income <= ${Number(form.maxIncome).toLocaleString()}`,
+    });
+  }
+
+  if (!form.eligibleCategories.includes("All")) {
+    rules.push({
+      field: "category",
+      op: "in",
+      value: form.eligibleCategories,
+      label: `Categories: ${form.eligibleCategories.join(", ")}`,
+    });
+  }
+
+  if (!form.eligibleCourses.includes("All")) {
+    rules.push({
+      field: "course",
+      op: "in",
+      value: form.eligibleCourses,
+      label: `Courses: ${form.eligibleCourses.join(", ")}`,
+    });
+  }
+
+  const states = form.statesText
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (states.length > 0) {
+    rules.push({
+      field: "state",
+      op: "in",
+      value: states,
+      label: `States: ${states.join(", ")}`,
+    });
+  }
+
+  if (form.requireDisability) {
+    rules.push({
+      field: "disability",
+      op: "==",
+      value: true,
+      label: "Students with disability only",
+    });
+  }
+
+  if (form.requireFirstGen) {
+    rules.push({
+      field: "firstGenLearner",
+      op: "==",
+      value: true,
+      label: "First-generation learners only",
+    });
+  }
+
+  return rules;
+}
+
 /**
- * Reusable form used by Admin to create or edit a scholarship.
+ * Reusable form used by Admin to create or edit a scholarship using rules[], requiredDocs[], and active.
  */
 export default function ScholarshipForm({ initialData, onSave, onCancel, saving }) {
   const [form, setForm] = useState(EMPTY_FORM);
 
   useEffect(() => {
     if (initialData) {
+      const criteria = extractScholarshipCriteria(initialData);
       setForm({
         ...EMPTY_FORM,
-        ...initialData,
-        requiredDocumentsText: (initialData.requiredDocuments || []).join(", "),
+        title: initialData.title || "",
+        provider: initialData.provider || "",
+        amount: initialData.amount ?? "",
+        deadline: initialData.deadline || "",
+        description: initialData.description || "",
+        minPercentage: criteria.minPercentage,
+        maxIncome: criteria.maxIncome,
+        eligibleCategories: criteria.eligibleCategories,
+        eligibleCourses: criteria.eligibleCourses,
+        statesText: criteria.eligibleStates.join(", "),
+        requireDisability: criteria.requireDisability,
+        requireFirstGen: criteria.requireFirstGen,
+        requiredDocsText: getScholarshipDocs(initialData).join(", "),
+        active: isScholarshipActive(initialData),
       });
     } else {
       setForm(EMPTY_FORM);
@@ -52,7 +146,7 @@ export default function ScholarshipForm({ initialData, onSave, onCancel, saving 
 
   function handleSubmit(e) {
     e.preventDefault();
-    const requiredDocuments = form.requiredDocumentsText
+    const requiredDocs = form.requiredDocsText
       .split(",")
       .map((doc) => doc.trim())
       .filter(Boolean);
@@ -63,12 +157,9 @@ export default function ScholarshipForm({ initialData, onSave, onCancel, saving 
       amount: Number(form.amount),
       deadline: form.deadline,
       description: form.description.trim(),
-      minMarks: Number(form.minMarks),
-      maxIncome: Number(form.maxIncome),
-      eligibleCategories: form.eligibleCategories,
-      eligibleCourses: form.eligibleCourses,
-      requiredDocuments,
-      isActive: form.isActive,
+      requiredDocs,
+      rules: buildRulesFromForm(form),
+      active: form.active,
     });
   }
 
@@ -131,14 +222,17 @@ export default function ScholarshipForm({ initialData, onSave, onCancel, saving 
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Minimum Marks (%)</label>
+          <label className="block text-sm font-medium text-slate-700 mb-1">
+            Minimum Percentage (%)
+          </label>
           <input
             type="number"
             required
             min="0"
             max="100"
-            value={form.minMarks}
-            onChange={(e) => setForm({ ...form, minMarks: e.target.value })}
+            step="0.1"
+            value={form.minPercentage}
+            onChange={(e) => setForm({ ...form, minPercentage: e.target.value })}
             placeholder="75"
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
           />
@@ -213,26 +307,61 @@ export default function ScholarshipForm({ initialData, onSave, onCancel, saving 
         </div>
       </div>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 mb-1">
-          Required Documents (comma-separated)
-        </label>
-        <input
-          type="text"
-          value={form.requiredDocumentsText}
-          onChange={(e) => setForm({ ...form, requiredDocumentsText: e.target.value })}
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-        />
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label className="block text-sm font-medium text-slate-700 mb-1">
+            Eligible States (optional, comma-separated)
+          </label>
+          <input
+            type="text"
+            value={form.statesText}
+            onChange={(e) => setForm({ ...form, statesText: e.target.value })}
+            placeholder="Leave blank for all states"
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-slate-700 mb-1">
+            Required Documents (comma-separated)
+          </label>
+          <input
+            type="text"
+            value={form.requiredDocsText}
+            onChange={(e) => setForm({ ...form, requiredDocsText: e.target.value })}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          />
+        </div>
       </div>
 
-      <label className="inline-flex items-center gap-2 text-sm text-slate-700">
-        <input
-          type="checkbox"
-          checked={form.isActive}
-          onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
-        />
-        Scholarship is active and accepting applications
-      </label>
+      <div className="flex flex-wrap gap-5 text-sm text-slate-700">
+        <label className="inline-flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={form.requireDisability}
+            onChange={(e) => setForm({ ...form, requireDisability: e.target.checked })}
+          />
+          Students with disability only
+        </label>
+
+        <label className="inline-flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={form.requireFirstGen}
+            onChange={(e) => setForm({ ...form, requireFirstGen: e.target.checked })}
+          />
+          First-generation learners only
+        </label>
+
+        <label className="inline-flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={form.active}
+            onChange={(e) => setForm({ ...form, active: e.target.checked })}
+          />
+          Active and accepting applications
+        </label>
+      </div>
 
       <div className="flex items-center gap-3 pt-2">
         <button

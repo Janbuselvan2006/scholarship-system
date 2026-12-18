@@ -2,6 +2,10 @@
 
 export const CATEGORIES = ["General", "OBC", "SC", "ST", "EWS", "Other"];
 
+export const GENDERS = ["Male", "Female", "Non-binary", "Prefer not to say"];
+
+export const YEARS_OF_STUDY = [1, 2, 3, 4, 5];
+
 export const COURSES = [
   "B.Tech / B.E.",
   "B.Sc",
@@ -30,7 +34,7 @@ export function formatCurrency(amount) {
   }).format(Number(amount));
 }
 
-// Sample scholarships for quick hackathon demo seeding by Admin
+// Sample scholarships using the structured rules[], requiredDocs[], and active schema
 export const SAMPLE_SCHOLARSHIPS = [
   {
     title: "National Merit STEM Scholarship",
@@ -39,12 +43,18 @@ export const SAMPLE_SCHOLARSHIPS = [
     deadline: "2027-03-31",
     description:
       "Supports high-achieving undergraduate engineering and science students from low-to-middle income households.",
-    minMarks: 80,
-    maxIncome: 600000,
-    eligibleCategories: ["All"],
-    eligibleCourses: ["B.Tech / B.E.", "B.Sc"],
-    requiredDocuments: ["Latest Marksheet", "Income Certificate", "College ID"],
-    isActive: true,
+    requiredDocs: ["Latest Marksheet", "Income Certificate", "College ID"],
+    rules: [
+      { field: "percentage", op: ">=", value: 80, label: "Minimum 80% marks" },
+      { field: "familyIncome", op: "<=", value: 600000, label: "Annual income <= 6,00,000" },
+      {
+        field: "course",
+        op: "in",
+        value: ["B.Tech / B.E.", "B.Sc"],
+        label: "Courses: B.Tech / B.E., B.Sc",
+      },
+    ],
+    active: true,
   },
   {
     title: "Inclusive Higher Education Grant",
@@ -53,12 +63,18 @@ export const SAMPLE_SCHOLARSHIPS = [
     deadline: "2027-04-15",
     description:
       "Financial assistance for students from reserved and economically weaker sections across all degree programs.",
-    minMarks: 60,
-    maxIncome: 450000,
-    eligibleCategories: ["OBC", "SC", "ST", "EWS"],
-    eligibleCourses: ["All"],
-    requiredDocuments: ["Latest Marksheet", "Income Certificate", "Category Certificate"],
-    isActive: true,
+    requiredDocs: ["Latest Marksheet", "Income Certificate", "Category Certificate"],
+    rules: [
+      { field: "percentage", op: ">=", value: 60, label: "Minimum 60% marks" },
+      { field: "familyIncome", op: "<=", value: 450000, label: "Annual income <= 4,50,000" },
+      {
+        field: "category",
+        op: "in",
+        value: ["OBC", "SC", "ST", "EWS"],
+        label: "Categories: OBC, SC, ST, EWS",
+      },
+    ],
+    active: true,
   },
   {
     title: "Future Tech Innovators Award",
@@ -67,12 +83,18 @@ export const SAMPLE_SCHOLARSHIPS = [
     deadline: "2027-05-01",
     description:
       "Merit-based scholarship for engineering and postgraduate tech students demonstrating strong academic performance.",
-    minMarks: 85,
-    maxIncome: 1000000,
-    eligibleCategories: ["All"],
-    eligibleCourses: ["B.Tech / B.E.", "M.Tech / M.E."],
-    requiredDocuments: ["Latest Marksheet", "Bonafide Certificate"],
-    isActive: true,
+    requiredDocs: ["Latest Marksheet", "Bonafide Certificate"],
+    rules: [
+      { field: "percentage", op: ">=", value: 85, label: "Minimum 85% marks" },
+      { field: "familyIncome", op: "<=", value: 1000000, label: "Annual income <= 10,00,000" },
+      {
+        field: "course",
+        op: "in",
+        value: ["B.Tech / B.E.", "M.Tech / M.E."],
+        label: "Courses: B.Tech / B.E., M.Tech / M.E.",
+      },
+    ],
+    active: true,
   },
   {
     title: "Community Healthcare Scholars Program",
@@ -81,11 +103,17 @@ export const SAMPLE_SCHOLARSHIPS = [
     deadline: "2027-03-20",
     description:
       "Assists aspiring doctors and allied diploma students with tuition and textbook expenses.",
-    minMarks: 70,
-    maxIncome: 500000,
-    eligibleCategories: ["All"],
-    eligibleCourses: ["Medical (MBBS)", "Diploma", "B.Sc"],
-    requiredDocuments: ["Latest Marksheet", "Income Certificate"],
-    isActive: true,
+    requiredDocs: ["Latest Marksheet", "Income Certificate"],
+    rules: [
+      { field: "percentage", op: ">=", value: 70, label: "Minimum 70% marks" },
+      { field: "familyIncome", op: "<=", value: 500000, label: "Annual income <= 5,00,000" },
+      {
+        field: "course",
+        op: "in",
+        value: ["Medical (MBBS)", "Diploma", "B.Sc"],
+        label: "Courses: Medical (MBBS), Diploma, B.Sc",
+      },
+    ],
+    active: true,
   },
 ];

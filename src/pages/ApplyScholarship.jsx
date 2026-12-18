@@ -1,19 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import {
-  addDoc,
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  query,
-  serverTimestamp,
-  where,
-} from "firebase/firestore";
 import { getDownloadURL, ref, uploadBytesResumable } from "firebase/storage";
-import { db, storage } from "../firebase/config";
+import { storage } from "../lib/firebase";
+import { createApplication, getScholarship, listApplications } from "../lib/db";
 import { useAuth } from "../context/AuthContext";
-import { checkEligibility } from "../utils/eligibility";
+import {
+  checkEligibility,
+  getScholarshipDocs,
+  getStudentPercentage,
+} from "../utils/eligibility";
 import { formatCurrency } from "../utils/constants";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
@@ -35,20 +30,12 @@ export default function ApplyScholarship() {
   useEffect(() => {
     async function load() {
       try {
-        const snap = await getDoc(doc(db, "scholarships", scholarshipId));
-        if (snap.exists()) {
-          setScholarship({ id: snap.id, ...snap.data() });
-        }
-
-        // Check if student already applied for this scholarship
-        const existing = await getDocs(
-          query(
-            collection(db, "applications"),
-            where("studentId", "==", user.uid),
-            where("scholarshipId", "==", scholarshipId)
-          )
-        );
-        if (!existing.empty) {
+        const [loadedScholarship, existingApps] = await Promise.all([
+          getScholarship(scholarshipId),
+          listApplications({ studentId: user.uid, scholarshipId }),
+        ]);
+        setScholarship(loadedScholarship);
+        if (existingApps.length > 0) {
           setAlreadyApplied(true);
         }
       } finally {
@@ -123,27 +110,27 @@ export default function ApplyScholarship() {
     setError("");
 
     try {
-      await addDoc(collection(db, "applications"), {
+      await createApplication({
         scholarshipId: scholarship.id,
         scholarshipTitle: scholarship.title,
         scholarshipAmount: scholarship.amount,
         studentId: user.uid,
-        studentName: profile.name,
-        studentEmail: profile.email,
+        studentName: profile?.name || user.displayName || "",
+        studentEmail: profile?.email || user.email || "",
         studentSnapshot: {
-          marks: Number(profile.marks),
+          percentage: Number(getStudentPercentage(profile)),
           familyIncome: Number(profile.familyIncome),
           category: profile.category,
           course: profile.course,
-          institution: profile.institution || "",
+          yearOfStudy: profile.yearOfStudy ?? "",
+          state: profile.state || "",
+          disability: Boolean(profile.disability),
+          firstGenLearner: Boolean(profile.firstGenLearner),
         },
         eligibilityResult: eligibility,
         documents: uploadedDocs,
         statement: statement.trim(),
-        status: "pending",
         adminRemarks: "",
-        appliedAt: serverTimestamp(),
-        reviewedAt: null,
       });
 
       navigate("/applications");
@@ -168,6 +155,7 @@ export default function ApplyScholarship() {
   }
 
   const eligibility = checkEligibility(profile, scholarship);
+  const requiredDocs = getScholarshipDocs(scholarship);
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
@@ -213,11 +201,11 @@ export default function ApplyScholarship() {
           )}
 
           {/* Required documents hint */}
-          {scholarship.requiredDocuments?.length > 0 && (
+          {requiredDocs.length > 0 && (
             <div className="text-sm bg-slate-50 border border-slate-200 rounded-lg p-3">
               <p className="font-medium text-slate-800 mb-1">Required Documents:</p>
               <ul className="list-disc list-inside text-slate-600">
-                {scholarship.requiredDocuments.map((docName, idx) => (
+                {requiredDocs.map((docName, idx) => (
                   <li key={idx}>{docName}</li>
                 ))}
               </ul>

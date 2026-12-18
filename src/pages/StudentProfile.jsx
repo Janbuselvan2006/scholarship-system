@@ -1,41 +1,49 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { doc, setDoc } from "firebase/firestore";
-import { db } from "../firebase/config";
 import { useAuth } from "../context/AuthContext";
-import { CATEGORIES, COURSES } from "../utils/constants";
-import { isProfileComplete } from "../utils/eligibility";
+import { createStudent, updateStudent } from "../lib/db";
+import { CATEGORIES, COURSES, GENDERS, YEARS_OF_STUDY } from "../utils/constants";
+import { getStudentPercentage, isProfileComplete } from "../utils/eligibility";
 
 export default function StudentProfile() {
-  const { user, profile, refreshProfile } = useAuth();
+  const { user, student, profile, refreshProfile } = useAuth();
 
   const [form, setForm] = useState({
     name: "",
-    marks: "",
-    familyIncome: "",
+    dob: "",
+    gender: "",
     category: "",
     course: "",
-    institution: "",
-    phone: "",
+    yearOfStudy: "",
+    percentage: "",
+    familyIncome: "",
+    state: "",
+    disability: false,
+    firstGenLearner: false,
   });
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  // Populate form from Firestore profile
+  // Populate form from students/{uid} (with legacy fallback from profile)
   useEffect(() => {
-    if (profile) {
+    const source = student || profile;
+    if (source) {
       setForm({
-        name: profile.name || "",
-        marks: profile.marks ?? "",
-        familyIncome: profile.familyIncome ?? "",
-        category: profile.category || "",
-        course: profile.course || "",
-        institution: profile.institution || "",
-        phone: profile.phone || "",
+        name: source.name || "",
+        dob: source.dob || "",
+        gender: source.gender || "",
+        category: source.category || "",
+        course: source.course || "",
+        yearOfStudy: source.yearOfStudy ?? "",
+        percentage: getStudentPercentage(source),
+        familyIncome: source.familyIncome ?? "",
+        state: source.state || "",
+        disability: Boolean(source.disability),
+        firstGenLearner: Boolean(source.firstGenLearner),
       });
     }
-  }, [profile]);
+  }, [student, profile]);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -43,20 +51,26 @@ export default function StudentProfile() {
     setMessage("");
     setError("");
 
+    const payload = {
+      name: form.name.trim(),
+      dob: form.dob,
+      gender: form.gender,
+      category: form.category,
+      course: form.course,
+      yearOfStudy: form.yearOfStudy === "" ? "" : Number(form.yearOfStudy),
+      percentage: Number(form.percentage),
+      familyIncome: Number(form.familyIncome),
+      state: form.state.trim(),
+      disability: Boolean(form.disability),
+      firstGenLearner: Boolean(form.firstGenLearner),
+    };
+
     try {
-      await setDoc(
-        doc(db, "users", user.uid),
-        {
-          name: form.name.trim(),
-          marks: Number(form.marks),
-          familyIncome: Number(form.familyIncome),
-          category: form.category,
-          course: form.course,
-          institution: form.institution.trim(),
-          phone: form.phone.trim(),
-        },
-        { merge: true }
-      );
+      if (student) {
+        await updateStudent(user.uid, payload);
+      } else {
+        await createStudent(user.uid, payload);
+      }
       await refreshProfile();
       setMessage("Profile saved! Your eligibility & recommendations are updated.");
     } catch (err) {
@@ -66,7 +80,7 @@ export default function StudentProfile() {
     }
   }
 
-  const complete = isProfileComplete(profile);
+  const complete = isProfileComplete(student || profile);
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
@@ -74,15 +88,13 @@ export default function StudentProfile() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Student Profile</h1>
           <p className="text-sm text-slate-500">
-            Used automatically to check scholarship eligibility and build recommendations.
+            Stored in students/{user?.uid} and used automatically to evaluate scholarship rules.
           </p>
         </div>
 
         <span
           className={`px-3 py-1 rounded-full text-xs font-semibold ${
-            complete
-              ? "bg-emerald-100 text-emerald-800"
-              : "bg-amber-100 text-amber-800"
+            complete ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"
           }`}
         >
           {complete ? "Profile Complete" : "Incomplete Profile"}
@@ -110,7 +122,7 @@ export default function StudentProfile() {
       >
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Full Name</label>
+            <label className="block text-sm font-medium text-slate-700 mb-1">Full Name *</label>
             <input
               type="text"
               required
@@ -121,46 +133,29 @@ export default function StudentProfile() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Phone Number</label>
+            <label className="block text-sm font-medium text-slate-700 mb-1">Date of Birth</label>
             <input
-              type="tel"
-              value={form.phone}
-              onChange={(e) => setForm({ ...form, phone: e.target.value })}
-              placeholder="e.g. 9876543210"
+              type="date"
+              value={form.dob}
+              onChange={(e) => setForm({ ...form, dob: e.target.value })}
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">
-              Latest Marks / Percentage (%) *
-            </label>
-            <input
-              type="number"
-              required
-              min="0"
-              max="100"
-              step="0.1"
-              value={form.marks}
-              onChange={(e) => setForm({ ...form, marks: e.target.value })}
-              placeholder="e.g. 84.5"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">
-              Annual Family Income *
-            </label>
-            <input
-              type="number"
-              required
-              min="0"
-              value={form.familyIncome}
-              onChange={(e) => setForm({ ...form, familyIncome: e.target.value })}
-              placeholder="e.g. 350000"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
+            <label className="block text-sm font-medium text-slate-700 mb-1">Gender</label>
+            <select
+              value={form.gender}
+              onChange={(e) => setForm({ ...form, gender: e.target.value })}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+            >
+              <option value="">Select gender</option>
+              {GENDERS.map((g) => (
+                <option key={g} value={g}>
+                  {g}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div>
@@ -198,19 +193,85 @@ export default function StudentProfile() {
               ))}
             </select>
           </div>
+
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">Year of Study</label>
+            <select
+              value={form.yearOfStudy}
+              onChange={(e) => setForm({ ...form, yearOfStudy: e.target.value })}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+            >
+              <option value="">Select year</option>
+              {YEARS_OF_STUDY.map((yr) => (
+                <option key={yr} value={yr}>
+                  Year {yr}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              Percentage (%) *
+            </label>
+            <input
+              type="number"
+              required
+              min="0"
+              max="100"
+              step="0.1"
+              value={form.percentage}
+              onChange={(e) => setForm({ ...form, percentage: e.target.value })}
+              placeholder="e.g. 84.5"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              Annual Family Income *
+            </label>
+            <input
+              type="number"
+              required
+              min="0"
+              value={form.familyIncome}
+              onChange={(e) => setForm({ ...form, familyIncome: e.target.value })}
+              placeholder="e.g. 350000"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="block text-sm font-medium text-slate-700 mb-1">State / UT</label>
+            <input
+              type="text"
+              value={form.state}
+              onChange={(e) => setForm({ ...form, state: e.target.value })}
+              placeholder="e.g. Karnataka"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
         </div>
 
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">
-            School / College / University
+        <div className="flex flex-wrap gap-6 pt-1 text-sm text-slate-700">
+          <label className="inline-flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={form.disability}
+              onChange={(e) => setForm({ ...form, disability: e.target.checked })}
+            />
+            Person with disability (PwD)
           </label>
-          <input
-            type="text"
-            value={form.institution}
-            onChange={(e) => setForm({ ...form, institution: e.target.value })}
-            placeholder="e.g. National Institute of Technology"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
+
+          <label className="inline-flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={form.firstGenLearner}
+              onChange={(e) => setForm({ ...form, firstGenLearner: e.target.checked })}
+            />
+            First-generation learner
+          </label>
         </div>
 
         <button
