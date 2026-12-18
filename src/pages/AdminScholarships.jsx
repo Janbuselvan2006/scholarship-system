@@ -1,16 +1,12 @@
 import { useEffect, useState } from "react";
-import {
-  addDoc,
-  collection,
-  deleteDoc,
-  doc,
-  getDocs,
-  serverTimestamp,
-  updateDoc,
-} from "firebase/firestore";
-import { db } from "../firebase/config";
 import ScholarshipForm from "../components/ScholarshipForm";
-import { formatCurrency, SAMPLE_SCHOLARSHIPS } from "../utils/constants";
+import { formatCurrency } from "../utils/constants";
+import {
+  deleteScholarship,
+  getScholarships,
+  saveScholarship,
+  seedSampleScholarships,
+} from "../utils/dataService";
 
 export default function AdminScholarships() {
   const [scholarships, setScholarships] = useState([]);
@@ -22,8 +18,7 @@ export default function AdminScholarships() {
   async function fetchScholarships() {
     setLoading(true);
     try {
-      const snap = await getDocs(collection(db, "scholarships"));
-      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const list = await getScholarships();
       setScholarships(list);
     } finally {
       setLoading(false);
@@ -34,18 +29,10 @@ export default function AdminScholarships() {
     fetchScholarships();
   }, []);
 
-  // Create or update scholarship in Firestore
   async function handleSave(formData) {
     setSaving(true);
     try {
-      if (editing) {
-        await updateDoc(doc(db, "scholarships", editing.id), formData);
-      } else {
-        await addDoc(collection(db, "scholarships"), {
-          ...formData,
-          createdAt: serverTimestamp(),
-        });
-      }
+      await saveScholarship(editing?.id || null, formData);
       setShowForm(false);
       setEditing(null);
       await fetchScholarships();
@@ -56,20 +43,14 @@ export default function AdminScholarships() {
 
   async function handleDelete(id) {
     if (!window.confirm("Delete this scholarship?")) return;
-    await deleteDoc(doc(db, "scholarships", id));
+    await deleteScholarship(id);
     setScholarships((prev) => prev.filter((s) => s.id !== id));
   }
 
-  // Quick hackathon helper to populate sample scholarships
   async function handleSeedSamples() {
     setSaving(true);
     try {
-      for (const sample of SAMPLE_SCHOLARSHIPS) {
-        await addDoc(collection(db, "scholarships"), {
-          ...sample,
-          createdAt: serverTimestamp(),
-        });
-      }
+      await seedSampleScholarships();
       await fetchScholarships();
     } finally {
       setSaving(false);
