@@ -33,7 +33,7 @@ export const STATES = [
   "Other",
 ];
 
-export const GENDERS = ["All", "Female", "Male"];
+export const GENDERS = ["All", "Female", "Male", "Transgender"];
 
 export const YEARS_OF_STUDY = [1, 2, 3, 4, 5];
 
@@ -231,5 +231,29 @@ export const SAMPLE_SCHOLARSHIPS = [
       },
     ],
     active: true,
+  },
+  {
+    title: "Ujjivan Small Finance Bank Transgender Scholarship Program",
+    provider: "Ujjivan Small Finance Bank Limited",
+    scholarshipType: "Private / CSR",
+    statusTag: "Live",
+    state: "All India",
+    gender: "Transgender",
+    amount: 40000,
+    deadline: "2027-03-31",
+    description:
+      "A CSR initiative by Ujjivan Small Finance Bank Limited to support transgender students across India in Classes 9–12, undergraduate, and postgraduate programs, helping reduce financial dropouts and promote inclusive education.",
+    minMarks: 35,
+    maxIncome: 1000000,
+    eligibleCategories: ["All"],
+    eligibleCourses: ["All"],
+    requiredDocuments: [
+      "Passport-sized Photograph",
+      "Class 10 / 12 or Previous Year Marksheet",
+      "Government ID / Transgender ID Certificate",
+      "Proof of Admission / College ID",
+      "Fee Receipt or Cost Estimate",
+    ],
+    isActive: true,
   },
 ];

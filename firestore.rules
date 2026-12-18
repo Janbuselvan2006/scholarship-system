@@ -32,10 +32,16 @@ service cloud.firestore {
       allow read, write: if (isSignedIn() && request.auth.uid == uid) || isAdmin();
     }
 
-    // Scholarships collection: any signed-in user can read; only admins can create, update, or delete
+    // Scholarships collection: public read for discovery page; only admins can write
     match /scholarships/{scholarshipId} {
-      allow read: if isSignedIn();
+      allow read: if true;
       allow create, update, delete: if isAdmin();
+    }
+
+    // Public banner carousel settings: anyone can view; only admins can upload/reorder
+    match /settings/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
     }
 
     // Applications collection: admins have full control; students create as SUBMITTED, read own, and cannot change status/history

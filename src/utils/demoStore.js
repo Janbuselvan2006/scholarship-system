@@ -6,7 +6,38 @@ const KEYS = {
   SESSION: "demo_scholarship_session",
   SCHOLARSHIPS: "demo_scholarship_list",
   APPLICATIONS: "demo_scholarship_applications",
+  BANNERS: "demo_scholarship_banners",
 };
+
+export const DEFAULT_BANNERS = [
+  {
+    id: "banner-1",
+    title: "National Merit STEM Scholarship 2026–27",
+    subtitle: "For Undergraduate Engineering, Science & STEM Students",
+    awardText: "Financial Support of Up to INR 75,000",
+    imageUrl:
+      "https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=900&q=80",
+    scholarshipId: "demo-schol-1",
+  },
+  {
+    id: "banner-2",
+    title: "Pragati Scholarship for Girls in Tech",
+    subtitle: "Empowering Women in Degree & Diploma Technical Courses",
+    awardText: "Annual Support of INR 50,000",
+    imageUrl:
+      "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=900&q=80",
+    scholarshipId: "demo-schol-2",
+  },
+  {
+    id: "banner-3",
+    title: "Future Tech Innovators Fellowship",
+    subtitle: "Rolling Merit Award for B.Tech & M.Tech Scholars",
+    awardText: "Merit Fellowship of Up to INR 1,00,000",
+    imageUrl:
+      "https://images.unsplash.com/photo-1517486808906-6ca8b3f04846?auto=format&fit=crop&w=900&q=80",
+    scholarshipId: "demo-schol-4",
+  },
+];
 
 // Default dummy accounts for instant hackathon testing
 const DEFAULT_DEMO_USERS = [
@@ -99,4 +130,12 @@ export function getDemoApplications() {
 
 export function saveDemoApplications(list) {
   writeList(KEYS.APPLICATIONS, list);
+}
+
+export function getDemoBanners() {
+  return readList(KEYS.BANNERS, DEFAULT_BANNERS);
+}
+
+export function saveDemoBanners(list) {
+  writeList(KEYS.BANNERS, list);
 }

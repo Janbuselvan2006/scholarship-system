@@ -1,5 +1,4 @@
-import { serverTimestamp } from "firebase/firestore";
-import { getDownloadURL, ref, uploadBytesResumable } from "firebase/storage";
+import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 import {
   createApplication,
   createScholarship,
@@ -13,13 +12,17 @@ import {
   updateScholarship,
   updateStudent,
 } from "../lib/db";
-import { isFirebaseConfigured, storage } from "../lib/firebase";
+import { db, isFirebaseConfigured } from "../lib/firebase";
+import { uploadToCloudinary } from "./cloudinary";
 import { SAMPLE_SCHOLARSHIPS } from "./constants";
 import {
+  DEFAULT_BANNERS,
   getDemoApplications,
+  getDemoBanners,
   getDemoScholarships,
   getDemoUsers,
   saveDemoApplications,
+  saveDemoBanners,
   saveDemoScholarships,
   saveDemoUsers,
 } from "./demoStore";
@@ -145,46 +148,17 @@ export async function getAllApplications() {
   return list.sort((a, b) => getAppTimestampSeconds(b) - getAppTimestampSeconds(a));
 }
 
-export function uploadDocument(userId, scholarshipId, file, onProgress) {
-  if (!isFirebaseConfigured) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        onProgress?.(100);
-        resolve({
-          name: file.name,
-          url: reader.result,
-          uploadedAt: new Date().toISOString(),
-        });
-      };
-      reader.onerror = () => reject(new Error("Failed to read file in demo mode."));
-      onProgress?.(40);
-      reader.readAsDataURL(file);
-    });
-  }
-
-  const storagePath = `documents/${userId}/${scholarshipId}/${Date.now()}_${file.name}`;
-  const storageRef = ref(storage, storagePath);
-  const task = uploadBytesResumable(storageRef, file);
-
-  return new Promise((resolve, reject) => {
-    task.on(
-      "state_changed",
-      (snapshot) => {
-        const pct = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100);
-        onProgress?.(pct);
-      },
-      (err) => reject(err),
-      async () => {
-        const url = await getDownloadURL(task.snapshot.ref);
-        resolve({
-          name: file.name,
-          url,
-          uploadedAt: new Date().toISOString(),
-        });
-      }
-    );
-  });
+export async function uploadDocument(userId, scholarshipId, file, onProgress) {
+  const url = await uploadToCloudinary(
+    file,
+    `scholarships/documents/${userId}/${scholarshipId}`,
+    onProgress
+  );
+  return {
+    name: file.name,
+    url,
+    uploadedAt: new Date().toISOString(),
+  };
 }
 
 export async function submitApplication(applicationData) {
@@ -242,4 +216,27 @@ export async function reviewApplication(appId, status, adminRemarks, reviewedBy 
       note: adminRemarks || `Application ${status}`,
     }
   );
+}
+
+export async function getBanners() {
+  if (!isFirebaseConfigured) {
+    return getDemoBanners();
+  }
+  const snap = await getDoc(doc(db, "settings", "banners"));
+  if (snap.exists() && Array.isArray(snap.data().slides) && snap.data().slides.length > 0) {
+    return snap.data().slides;
+  }
+  return DEFAULT_BANNERS;
+}
+
+export async function saveBanners(slides) {
+  if (!isFirebaseConfigured) {
+    saveDemoBanners(slides);
+    return;
+  }
+  await setDoc(doc(db, "settings", "banners"), { slides });
+}
+
+export function uploadBannerImage(file, onProgress) {
+  return uploadToCloudinary(file, "scholarships/banners", onProgress);
 }
