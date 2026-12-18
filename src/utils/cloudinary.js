@@ -1,20 +1,29 @@
-const CLOUD_NAME = import.meta.env.tqamhjln;
+import { isFirebaseConfigured } from "../lib/firebase";
+
+const CLOUD_NAME = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME;
 const UPLOAD_PRESET = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET;
 
 export const isCloudinaryConfigured = Boolean(
   CLOUD_NAME &&
-  UPLOAD_PRESET &&
-  !CLOUD_NAME.includes("your_") &&
-  !UPLOAD_PRESET.includes("your_")
+    UPLOAD_PRESET &&
+    !CLOUD_NAME.includes("your_") &&
+    !UPLOAD_PRESET.includes("your_")
 );
 
 /**
  * Uploads an image or PDF to Cloudinary using an unsigned upload preset
  * (endpoint /auto/upload supports both images and PDFs).
- * Falls back to local Data URL when Cloudinary env vars are not set.
+ * Falls back to local Data URL only in Demo Mode (when Firebase is not configured).
  */
 export function uploadToCloudinary(file, folder, onProgress) {
   if (!isCloudinaryConfigured) {
+    if (isFirebaseConfigured) {
+      return Promise.reject(
+        new Error(
+          "Cloudinary is not configured. Set VITE_CLOUDINARY_CLOUD_NAME and VITE_CLOUDINARY_UPLOAD_PRESET in .env and restart the dev server."
+        )
+      );
+    }
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => {
@@ -32,7 +41,7 @@ export function uploadToCloudinary(file, folder, onProgress) {
     formData.append("file", file);
     formData.append("upload_preset", UPLOAD_PRESET);
     if (folder) {
-      formData.append("folder", folder);
+      formData.append("asset_folder", folder);
     }
 
     const xhr = new XMLHttpRequest();

@@ -19,6 +19,8 @@ import {
 
 const AuthContext = createContext(null);
 const googleProvider = new GoogleAuthProvider();
+// Always show the Google account picker so users can switch or use another email
+googleProvider.setCustomParameters({ prompt: "select_account" });
 // Prevents onAuthStateChanged from racing with registerUser/loginWithGoogle before users/{uid} is written
 let authSetupInProgress = false;
 
