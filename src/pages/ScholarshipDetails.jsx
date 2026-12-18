@@ -334,60 +334,62 @@ export default function ScholarshipDetails() {
             </div>
           ))}
         </div>
-    </div>
+      </section>
 
-      {/* Required Documents & Apply Footer */ }
-  <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-    <div>
-      <h2 className="text-lg font-bold text-slate-900 mb-2">Documents Required</h2>
-      <ul className="list-disc list-inside text-sm text-slate-600 space-y-1">
-        {(scholarship.requiredDocuments || ["Latest Marksheet", "Income Certificate"]).map(
-          (docName, idx) => (
+      {/* 3. Benefits */}
+      <section
+        id="benefits"
+        className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-3"
+      >
+        <h2 className="text-lg font-bold text-blue-900 border-b border-slate-100 pb-2">
+          Benefits
+        </h2>
+        <div className="bg-blue-50 border border-blue-100 rounded-xl p-4">
+          <p className="text-xs text-blue-700 font-semibold uppercase tracking-wide">
+            Scholarship Award
+          </p>
+          <p className="text-2xl font-extrabold text-blue-950 mt-0.5">
+            Up to {formatCurrency(scholarship.amount)}
+          </p>
+        </div>
+        <ul className="list-disc list-inside text-sm text-slate-700 space-y-1">
+          <li>Direct financial support toward tuition, admission, and examination fees.</li>
+          <li>Covers essential academic expenses including books and study materials.</li>
+          <li>Transparent online application and status tracking through ScholarMatch.</li>
+        </ul>
+      </section>
+
+      {/* 4. Documents Required */}
+      <section
+        id="documents"
+        className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-3"
+      >
+        <h2 className="text-lg font-bold text-blue-900 border-b border-slate-100 pb-2">
+          Documents Required
+        </h2>
+        <ul className="list-disc list-inside text-sm text-slate-700 space-y-1.5">
+          {requiredDocs.map((docName, idx) => (
             <li key={idx}>{docName}</li>
-          )
-        )}
-      </ul>
-    </div>
+          ))}
+        </ul>
+      </section>
 
-    <div className="shrink-0">
-      {!user ? (
-        <Link
-          to="/login"
-          className="inline-block px-6 py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-semibold text-sm transition"
-        >
-          Login to Apply
-        </Link>
-      ) : profile?.role === "admin" ? (
-        <Link
-          to="/admin/scholarships"
-          className="inline-block px-6 py-3 rounded-xl bg-slate-800 text-white font-semibold text-sm"
-        >
-          Manage in Admin
-        </Link>
-      ) : alreadyApplied ? (
-        <Link
-          to="/applications"
-          className="inline-block px-6 py-3 rounded-xl bg-emerald-600 text-white font-semibold text-sm"
-        >
-          Already Applied — Track Status
-        </Link>
-      ) : eligibility?.eligible ? (
-        <Link
-          to={`/apply/${scholarship.id}`}
-          className="inline-block px-6 py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-semibold text-sm transition"
-        >
-          Apply Now →
-        </Link>
-      ) : (
-        <Link
-          to="/profile"
-          className="inline-block px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-semibold text-sm transition"
-        >
-          Update Profile to Qualify
-        </Link>
-      )}
+      {/* 5. How can you apply? */}
+      <section
+        id="how-to-apply"
+        className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4"
+      >
+        <h2 className="text-lg font-bold text-blue-900 border-b border-slate-100 pb-2">
+          How can you apply?
+        </h2>
+        <ol className="list-decimal list-inside text-sm text-slate-700 space-y-1.5">
+          <li>Click the &ldquo;Apply Now&rdquo; button below to start your application.</li>
+          <li>Sign in or register as a student and ensure your profile details are complete.</li>
+          <li>Upload scanned copies of all required documents (PDF, JPG, or PNG).</li>
+          <li>Review your details and click Submit, then track approval under My Applications.</li>
+        </ol>
+        <div className="pt-2">{renderApplyButton()}</div>
+      </section>
     </div>
-  </div>
-    </div >
   );
 }
