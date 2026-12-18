@@ -163,7 +163,7 @@ export function uploadDocument(userId, scholarshipId, file, onProgress) {
     });
   }
 
-  const storagePath = `applications/${userId}/${scholarshipId}/${Date.now()}_${file.name}`;
+  const storagePath = `documents/${userId}/${scholarshipId}/${Date.now()}_${file.name}`;
   const storageRef = ref(storage, storagePath);
   const task = uploadBytesResumable(storageRef, file);
 
@@ -197,7 +197,7 @@ export async function submitApplication(applicationData) {
       submittedAtFormatted: new Date().toLocaleDateString(),
       history: [
         {
-          status: applicationData.status || "pending",
+          status: applicationData.status || "SUBMITTED",
           note: "Application submitted",
           by: applicationData.studentId,
           changedAt: new Date().toISOString(),

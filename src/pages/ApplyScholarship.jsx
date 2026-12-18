@@ -116,7 +116,7 @@ export default function ApplyScholarship() {
         eligibilityResult: eligibility,
         documents: uploadedDocs,
         statement: statement.trim(),
-        status: "pending",
+        status: "SUBMITTED",
         adminRemarks: "",
       });
 

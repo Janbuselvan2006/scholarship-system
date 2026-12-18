@@ -73,7 +73,7 @@ export default function MyApplications() {
 
                 <span
                   className={`px-3 py-1 rounded-full text-xs font-semibold border capitalize ${
-                    STATUS_STYLES[app.status] || STATUS_STYLES.pending
+                    STATUS_STYLES[app.status] || STATUS_STYLES.SUBMITTED
                   }`}
                 >
                   {app.status}

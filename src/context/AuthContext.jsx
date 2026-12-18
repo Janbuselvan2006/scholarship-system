@@ -96,6 +96,26 @@ export async function loginWithGoogle() {
   return cred.user;
 }
 
+const AUTH_ERROR_MESSAGES = {
+  "auth/email-already-in-use":
+    "This email is already registered. Please sign in on the Login page instead.",
+  "auth/invalid-credential": "Invalid email or password. Please check and try again.",
+  "auth/wrong-password": "Incorrect password. Please try again.",
+  "auth/user-not-found": "No account found with this email.",
+  "auth/weak-password": "Password must be at least 6 characters.",
+  "auth/operation-not-allowed":
+    "Email/Password sign-in is disabled. Enable it in Firebase Console -> Authentication -> Sign-in method.",
+  "auth/popup-closed-by-user": "Google sign-in popup was closed before completing.",
+  "auth/unauthorized-domain":
+    "This domain is not authorized for Google Sign-In. Add localhost under Firebase Console -> Authentication -> Settings -> Authorized domains.",
+};
+
+/** Map Firebase Auth error codes to clear user-facing messages. */
+export function formatAuthError(err, fallback = "Authentication failed. Please try again.") {
+  if (!err) return fallback;
+  return AUTH_ERROR_MESSAGES[err.code] || err.message || fallback;
+}
+
 /**
  * Sign out the current user.
  */
@@ -120,9 +140,14 @@ export function AuthProvider({ children }) {
       return;
     }
 
-    const loadedUser = await getUser(uid);
+    let loadedUser = await getUser(uid);
+    // Recover orphan Firebase Auth accounts (e.g. if previous signup failed Firestore write)
+    if (!loadedUser && auth?.currentUser?.uid === uid) {
+      await ensureAccountDocs(auth.currentUser, { role: "student" });
+      loadedUser = await getUser(uid);
+    }
+
     if (!loadedUser) {
-      // Avoid overwriting locally initialized state during registration/first Google login
       setUserDoc((prev) => (prev?.uid === uid ? prev : null));
       setStudent((prev) => (prev?.id === uid ? prev : null));
       return;

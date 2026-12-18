@@ -46,7 +46,13 @@ export default function AdminApplications() {
   }
 
   const visibleApps =
-    filter === "all" ? applications : applications.filter((a) => a.status === filter);
+    filter === "all"
+      ? applications
+      : applications.filter((a) => {
+          const normalized = (a.status || "").toUpperCase();
+          if (filter === "SUBMITTED") return normalized === "SUBMITTED" || normalized === "PENDING";
+          return normalized === filter;
+        });
 
   return (
     <div className="space-y-6">
@@ -59,7 +65,7 @@ export default function AdminApplications() {
         </div>
 
         <div className="flex items-center gap-2">
-          {["all", "pending", "approved", "rejected"].map((statusKey) => (
+          {["all", "SUBMITTED", "APPROVED", "REJECTED"].map((statusKey) => (
             <button
               key={statusKey}
               onClick={() => setFilter(statusKey)}
@@ -69,7 +75,7 @@ export default function AdminApplications() {
                   : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
               }`}
             >
-              {statusKey}
+              {statusKey.toLowerCase()}
             </button>
           ))}
         </div>
@@ -171,14 +177,14 @@ export default function AdminApplications() {
 
                 <div className="flex items-center gap-2">
                   <button
-                    onClick={() => handleDecision(app.id, "approved")}
+                    onClick={() => handleDecision(app.id, "APPROVED")}
                     disabled={updatingId === app.id}
                     className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium disabled:opacity-60"
                   >
                     Approve
                   </button>
                   <button
-                    onClick={() => handleDecision(app.id, "rejected")}
+                    onClick={() => handleDecision(app.id, "REJECTED")}
                     disabled={updatingId === app.id}
                     className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium disabled:opacity-60"
                   >

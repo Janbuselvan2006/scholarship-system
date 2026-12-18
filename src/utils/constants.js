@@ -41,6 +41,9 @@ export const STATUS_TAGS = ["Live", "Always Open", "Upcoming"];
 
 // Tailwind badge classes for application status
 export const STATUS_STYLES = {
+  SUBMITTED: "bg-amber-100 text-amber-800 border-amber-200",
+  APPROVED: "bg-emerald-100 text-emerald-800 border-emerald-200",
+  REJECTED: "bg-rose-100 text-rose-800 border-rose-200",
   pending: "bg-amber-100 text-amber-800 border-amber-200",
   approved: "bg-emerald-100 text-emerald-800 border-emerald-200",
   rejected: "bg-rose-100 text-rose-800 border-rose-200",

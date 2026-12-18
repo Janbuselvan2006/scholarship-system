@@ -238,7 +238,7 @@ export async function listScholarships(options = {}) {
 
 /** Submit a new scholarship application and initialize its status history. */
 export async function createApplication(data) {
-  const initialStatus = data.status || "pending";
+  const initialStatus = data.status || "SUBMITTED";
   // Firestore forbids serverTimestamp() inside arrays, so history entries use Timestamp.now().
   const initialHistory = data.history ?? [
     {
