@@ -153,8 +153,9 @@ export default function AdminApplications() {
                       <a
                         key={idx}
                         href={docItem.url}
-                        target="_blank"
-                        rel="noreferrer"
+                        target={docItem.url?.startsWith("data:") ? undefined : "_blank"}
+                        rel={docItem.url?.startsWith("data:") ? undefined : "noreferrer"}
+                        download={docItem.url?.startsWith("data:") ? docItem.name : undefined}
                         className="text-indigo-600 hover:underline"
                       >
                         {docItem.name}

@@ -3,8 +3,10 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { formatCurrency } from "../utils/constants";
 import {
+  getMaxUploadSize,
   getScholarshipById,
   hasAppliedToScholarship,
+  isCloudinaryConfigured,
   submitApplication,
   uploadDocument,
 } from "../utils/dataService";
@@ -13,8 +15,6 @@ import {
   getScholarshipDocs,
   getStudentPercentage,
 } from "../utils/eligibility";
-
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 
 export default function ApplyScholarship() {
   const { scholarshipId } = useParams();
@@ -47,14 +47,17 @@ export default function ApplyScholarship() {
     load();
   }, [scholarshipId, user.uid]);
 
-  // Upload a single file (Firebase Storage or Demo Mode Data URL)
+  const maxFileSize = getMaxUploadSize();
+  const maxFileSizeLabel = isCloudinaryConfigured ? "max 5MB" : "max 500KB";
+
+  // Upload a single file (Cloudinary, or inline Data URL fallback)
   async function handleFileChange(e) {
     const file = e.target.files?.[0];
     if (!file) return;
     setError("");
 
-    if (file.size > MAX_FILE_SIZE) {
-      setError("File must be smaller than 5 MB.");
+    if (file.size > maxFileSize) {
+      setError(`File must be ${maxFileSizeLabel} or smaller.`);
       return;
     }
 
@@ -200,7 +203,7 @@ export default function ApplyScholarship() {
 
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">
-              Upload Supporting Documents (PDF, JPG, PNG — max 5MB)
+              Upload Supporting Documents (PDF, JPG, PNG — {maxFileSizeLabel})
             </label>
             <input
               type="file"
@@ -231,8 +234,9 @@ export default function ApplyScholarship() {
                   >
                     <a
                       href={docItem.url}
-                      target="_blank"
-                      rel="noreferrer"
+                      target={docItem.url?.startsWith("data:") ? undefined : "_blank"}
+                      rel={docItem.url?.startsWith("data:") ? undefined : "noreferrer"}
+                      download={docItem.url?.startsWith("data:") ? docItem.name : undefined}
                       className="text-indigo-600 hover:underline truncate"
                     >
                       {docItem.name}

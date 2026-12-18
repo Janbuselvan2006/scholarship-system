@@ -1,5 +1,8 @@
-const CLOUD_NAME = import.meta.env.tqamhjln;
+const CLOUD_NAME = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME;
 const UPLOAD_PRESET = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET;
+
+export const MAX_INLINE_FILE_SIZE = 500 * 1024; // 500 KB (Firestore doc limit is 1 MiB)
+export const MAX_CLOUD_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 
 export const isCloudinaryConfigured = Boolean(
   CLOUD_NAME &&
@@ -7,6 +10,10 @@ export const isCloudinaryConfigured = Boolean(
   !CLOUD_NAME.includes("your_") &&
   !UPLOAD_PRESET.includes("your_")
 );
+
+export function getMaxUploadSize() {
+  return isCloudinaryConfigured ? MAX_CLOUD_FILE_SIZE : MAX_INLINE_FILE_SIZE;
+}
 
 /**
  * Uploads an image or PDF to Cloudinary using an unsigned upload preset
@@ -16,6 +23,14 @@ export const isCloudinaryConfigured = Boolean(
 export function uploadToCloudinary(file, folder, onProgress) {
   if (!isCloudinaryConfigured) {
     return new Promise((resolve, reject) => {
+      if (file.size > MAX_INLINE_FILE_SIZE) {
+        reject(
+          new Error(
+            "Without Cloudinary env vars, each file must be 500 KB or smaller."
+          )
+        );
+        return;
+      }
       const reader = new FileReader();
       reader.onload = () => {
         onProgress?.(100);

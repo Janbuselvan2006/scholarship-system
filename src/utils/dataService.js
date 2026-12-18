@@ -13,7 +13,13 @@ import {
   updateStudent,
 } from "../lib/db";
 import { db, isFirebaseConfigured } from "../lib/firebase";
-import { uploadToCloudinary } from "./cloudinary";
+import {
+  getMaxUploadSize,
+  isCloudinaryConfigured,
+  uploadToCloudinary,
+} from "./cloudinary";
+
+export { getMaxUploadSize, isCloudinaryConfigured };
 import { SAMPLE_SCHOLARSHIPS } from "./constants";
 import {
   DEFAULT_BANNERS,
