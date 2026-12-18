@@ -19,6 +19,8 @@ import {
 
 const AuthContext = createContext(null);
 const googleProvider = new GoogleAuthProvider();
+// Prevents onAuthStateChanged from racing with registerUser/loginWithGoogle before users/{uid} is written
+let authSetupInProgress = false;
 
 function ensureConfigured({ requireDb = false } = {}) {
   if (!isFirebaseConfigured || !auth || (requireDb && !db)) {
@@ -69,12 +71,17 @@ async function ensureAccountDocs(firebaseUser, { name = "", role = "student" } =
  */
 export async function registerUser(email, password, name, role = "student") {
   ensureConfigured({ requireDb: true });
-  const cred = await createUserWithEmailAndPassword(auth, email, password);
-  if (name) {
-    await updateProfile(cred.user, { displayName: name });
+  authSetupInProgress = true;
+  try {
+    const cred = await createUserWithEmailAndPassword(auth, email, password);
+    if (name) {
+      await updateProfile(cred.user, { displayName: name });
+    }
+    await ensureAccountDocs(cred.user, { name, role });
+    return cred.user;
+  } finally {
+    authSetupInProgress = false;
   }
-  await ensureAccountDocs(cred.user, { name, role });
-  return cred.user;
 }
 
 /**
@@ -91,9 +98,14 @@ export async function loginUser(email, password) {
  */
 export async function loginWithGoogle() {
   ensureConfigured({ requireDb: true });
-  const cred = await signInWithPopup(auth, googleProvider);
-  await ensureAccountDocs(cred.user, { role: "student" });
-  return cred.user;
+  authSetupInProgress = true;
+  try {
+    const cred = await signInWithPopup(auth, googleProvider);
+    await ensureAccountDocs(cred.user, { role: "student" });
+    return cred.user;
+  } finally {
+    authSetupInProgress = false;
+  }
 }
 
 const AUTH_ERROR_MESSAGES = {
@@ -179,7 +191,9 @@ export function AuthProvider({ children }) {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       setUser(firebaseUser);
       if (firebaseUser) {
-        await loadUserProfile(firebaseUser.uid);
+        if (!authSetupInProgress) {
+          await loadUserProfile(firebaseUser.uid);
+        }
       } else {
         setUserDoc(null);
         setStudent(null);

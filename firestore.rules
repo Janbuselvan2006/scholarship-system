@@ -11,25 +11,25 @@ service cloud.firestore {
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "admin";
     }
 
-    // Users collection: admins have full control; users read own doc, register as student/admin, and cannot change role
+    // Users collection: users access own doc first (short-circuits before isAdmin); admins have full control
     match /users/{uid} {
-      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == uid);
-      allow create: if isAdmin() || (
+      allow read: if (isSignedIn() && request.auth.uid == uid) || isAdmin();
+      allow create: if (
         isSignedIn() &&
         request.auth.uid == uid &&
         request.resource.data.role in ["student", "admin"]
-      );
-      allow update: if isAdmin() || (
+      ) || isAdmin();
+      allow update: if (
         isSignedIn() &&
         request.auth.uid == uid &&
         !request.resource.data.diff(resource.data).affectedKeys().hasAny(["role"])
-      );
+      ) || isAdmin();
       allow delete: if isAdmin();
     }
 
-    // Students collection: admins have full control; students can read and write only their own students/{uid} document
+    // Students collection: students can read/write own doc first; admins have full control
     match /students/{uid} {
-      allow read, write: if isAdmin() || (isSignedIn() && request.auth.uid == uid);
+      allow read, write: if (isSignedIn() && request.auth.uid == uid) || isAdmin();
     }
 
     // Scholarships collection: any signed-in user can read; only admins can create, update, or delete
