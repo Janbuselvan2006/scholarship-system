@@ -15,10 +15,13 @@ import { getDownloadURL, ref, uploadBytesResumable } from "firebase/storage";
 import { db, isFirebaseConfigured, storage } from "../firebase/config";
 import { SAMPLE_SCHOLARSHIPS } from "./constants";
 import {
+  DEFAULT_BANNERS,
   getDemoApplications,
+  getDemoBanners,
   getDemoScholarships,
   getDemoUsers,
   saveDemoApplications,
+  saveDemoBanners,
   saveDemoScholarships,
   saveDemoUsers,
 } from "./demoStore";
@@ -223,5 +226,57 @@ export async function reviewApplication(appId, status, adminRemarks) {
     status,
     adminRemarks,
     reviewedAt: serverTimestamp(),
+  });
+}
+
+export async function getBanners() {
+  if (!isFirebaseConfigured) {
+    return getDemoBanners();
+  }
+  const snap = await getDoc(doc(db, "settings", "banners"));
+  if (snap.exists() && Array.isArray(snap.data().slides) && snap.data().slides.length > 0) {
+    return snap.data().slides;
+  }
+  return DEFAULT_BANNERS;
+}
+
+export async function saveBanners(slides) {
+  if (!isFirebaseConfigured) {
+    saveDemoBanners(slides);
+    return;
+  }
+  await setDoc(doc(db, "settings", "banners"), { slides });
+}
+
+export function uploadBannerImage(file, onProgress) {
+  if (!isFirebaseConfigured) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        onProgress?.(100);
+        resolve(reader.result);
+      };
+      reader.onerror = () => reject(new Error("Failed to read banner image."));
+      onProgress?.(50);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  const storageRef = ref(storage, `banners/${Date.now()}_${file.name}`);
+  const task = uploadBytesResumable(storageRef, file);
+
+  return new Promise((resolve, reject) => {
+    task.on(
+      "state_changed",
+      (snapshot) => {
+        const pct = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100);
+        onProgress?.(pct);
+      },
+      (err) => reject(err),
+      async () => {
+        const url = await getDownloadURL(task.snapshot.ref);
+        resolve(url);
+      }
+    );
   });
 }

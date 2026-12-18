@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
+import BannerManager from "../components/BannerManager";
 import ScholarshipForm from "../components/ScholarshipForm";
 import { formatCurrency } from "../utils/constants";
 import {
   deleteScholarship,
+  getBanners,
   getScholarships,
   saveScholarship,
   seedSampleScholarships,
@@ -10,23 +12,26 @@ import {
 
 export default function AdminScholarships() {
   const [scholarships, setScholarships] = useState([]);
+  const [banners, setBanners] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
+  const [showBanners, setShowBanners] = useState(false);
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
 
-  async function fetchScholarships() {
+  async function fetchData() {
     setLoading(true);
     try {
-      const list = await getScholarships();
+      const [list, slides] = await Promise.all([getScholarships(), getBanners()]);
       setScholarships(list);
+      setBanners(slides);
     } finally {
       setLoading(false);
     }
   }
 
   useEffect(() => {
-    fetchScholarships();
+    fetchData();
   }, []);
 
   async function handleSave(formData) {
@@ -35,7 +40,7 @@ export default function AdminScholarships() {
       await saveScholarship(editing?.id || null, formData);
       setShowForm(false);
       setEditing(null);
-      await fetchScholarships();
+      await fetchData();
     } finally {
       setSaving(false);
     }
@@ -51,7 +56,7 @@ export default function AdminScholarships() {
     setSaving(true);
     try {
       await seedSampleScholarships();
-      await fetchScholarships();
+      await fetchData();
     } finally {
       setSaving(false);
     }
@@ -63,11 +68,17 @@ export default function AdminScholarships() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Manage Scholarships</h1>
           <p className="text-sm text-slate-500">
-            Create, edit, or remove scholarships and their eligibility criteria.
+            Create, edit, or remove scholarships and customize dashboard banner photos.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
+          <button
+            onClick={() => setShowBanners((prev) => !prev)}
+            className="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-sm font-medium"
+          >
+            {showBanners ? "Close Banner Manager" : "Upload / Move Banner Photos"}
+          </button>
           <button
             onClick={handleSeedSamples}
             disabled={saving}
@@ -80,12 +91,21 @@ export default function AdminScholarships() {
               setEditing(null);
               setShowForm((prev) => !prev);
             }}
-            className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium"
+            className="px-4 py-2 rounded-lg bg-blue-900 hover:bg-blue-950 text-white text-sm font-medium"
           >
             {showForm ? "Close Form" : "+ Add Scholarship"}
           </button>
         </div>
       </div>
+
+      {showBanners && (
+        <BannerManager
+          slides={banners}
+          scholarships={scholarships}
+          onUpdated={setBanners}
+          onClose={() => setShowBanners(false)}
+        />
+      )}
 
       {showForm && (
         <ScholarshipForm

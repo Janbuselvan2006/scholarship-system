@@ -14,10 +14,16 @@ service cloud.firestore {
       allow update: if request.auth != null && request.auth.uid == userId;
     }
 
-    // Scholarships collection: any signed-in user can read; only admins can create/update/delete
+    // Scholarships collection: public read for discovery page; only admins can write
     match /scholarships/{scholarshipId} {
-      allow read: if request.auth != null;
+      allow read: if true;
       allow create, update, delete: if isAdmin();
+    }
+
+    // Public banner carousel settings: anyone can view; only admins can upload/reorder
+    match /settings/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
     }
 
     // Applications collection: students read/create their own; admins read/update all
@@ -26,8 +32,7 @@ service cloud.firestore {
         (resource.data.studentId == request.auth.uid || isAdmin());
       allow create: if request.auth != null &&
         request.resource.data.studentId == request.auth.uid;
-      allow update: if isAdmin();
-      allow delete: if isAdmin();
+      allow update, delete: if isAdmin();
     }
   }
 }
