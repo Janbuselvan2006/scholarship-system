@@ -1,9 +1,20 @@
 import { useEffect, useState } from "react";
-import { CATEGORIES, COURSES } from "../utils/constants";
+import {
+  CATEGORIES,
+  COURSES,
+  GENDERS,
+  SCHOLARSHIP_TYPES,
+  STATES,
+  STATUS_TAGS,
+} from "../utils/constants";
 
 const EMPTY_FORM = {
   title: "",
   provider: "",
+  scholarshipType: "Government",
+  statusTag: "Live",
+  state: "All India",
+  gender: "All",
   amount: "",
   deadline: "",
   description: "",
@@ -33,7 +44,6 @@ export default function ScholarshipForm({ initialData, onSave, onCancel, saving 
     }
   }, [initialData]);
 
-  // Toggle multi-select checkboxes while handling the "All" option cleanly
   function toggleSelection(field, value) {
     setForm((prev) => {
       const current = prev[field];
@@ -60,6 +70,10 @@ export default function ScholarshipForm({ initialData, onSave, onCancel, saving 
     onSave({
       title: form.title.trim(),
       provider: form.provider.trim(),
+      scholarshipType: form.scholarshipType,
+      statusTag: form.statusTag,
+      state: form.state,
+      gender: form.gender,
       amount: Number(form.amount),
       deadline: form.deadline,
       description: form.description.trim(),
@@ -104,6 +118,68 @@ export default function ScholarshipForm({ initialData, onSave, onCancel, saving 
             placeholder="e.g. Ministry of Education"
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
           />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-slate-700 mb-1">
+            Scholarship Type
+          </label>
+          <select
+            value={form.scholarshipType}
+            onChange={(e) => setForm({ ...form, scholarshipType: e.target.value })}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+          >
+            {SCHOLARSHIP_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-slate-700 mb-1">Status Tag</label>
+          <select
+            value={form.statusTag}
+            onChange={(e) => setForm({ ...form, statusTag: e.target.value })}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+          >
+            {STATUS_TAGS.map((tag) => (
+              <option key={tag} value={tag}>
+                {tag}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-slate-700 mb-1">State</label>
+          <select
+            value={form.state}
+            onChange={(e) => setForm({ ...form, state: e.target.value })}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+          >
+            {STATES.map((st) => (
+              <option key={st} value={st}>
+                {st}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-slate-700 mb-1">Gender</label>
+          <select
+            value={form.gender}
+            onChange={(e) => setForm({ ...form, gender: e.target.value })}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+          >
+            {GENDERS.map((g) => (
+              <option key={g} value={g}>
+                {g}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div>
@@ -171,7 +247,6 @@ export default function ScholarshipForm({ initialData, onSave, onCancel, saving 
         />
       </div>
 
-      {/* Category checkboxes */}
       <div>
         <label className="block text-sm font-medium text-slate-700 mb-1">
           Eligible Categories
@@ -193,7 +268,6 @@ export default function ScholarshipForm({ initialData, onSave, onCancel, saving 
         </div>
       </div>
 
-      {/* Course checkboxes */}
       <div>
         <label className="block text-sm font-medium text-slate-700 mb-1">Eligible Courses</label>
         <div className="flex flex-wrap gap-2">
@@ -238,7 +312,7 @@ export default function ScholarshipForm({ initialData, onSave, onCancel, saving 
         <button
           type="submit"
           disabled={saving}
-          className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium disabled:opacity-60"
+          className="px-4 py-2 rounded-lg bg-blue-900 hover:bg-blue-950 text-white text-sm font-medium disabled:opacity-60"
         >
           {saving ? "Saving..." : initialData ? "Update Scholarship" : "Create Scholarship"}
         </button>

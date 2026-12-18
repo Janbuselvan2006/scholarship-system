@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { collection, getDocs, query, where } from "firebase/firestore";
-import { db } from "../firebase/config";
 import { useAuth } from "../context/AuthContext";
 import { formatCurrency, STATUS_STYLES } from "../utils/constants";
+import { getStudentApplications } from "../utils/dataService";
 
 export default function MyApplications() {
   const { user } = useAuth();
@@ -13,20 +12,7 @@ export default function MyApplications() {
   useEffect(() => {
     async function loadApplications() {
       try {
-        const q = query(
-          collection(db, "applications"),
-          where("studentId", "==", user.uid)
-        );
-        const snap = await getDocs(q);
-        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-
-        // Sort newest first in JS (no composite Firestore index needed)
-        list.sort((a, b) => {
-          const timeA = a.appliedAt?.seconds || 0;
-          const timeB = b.appliedAt?.seconds || 0;
-          return timeB - timeA;
-        });
-
+        const list = await getStudentApplications(user.uid);
         setApplications(list);
       } finally {
         setLoading(false);
@@ -73,7 +59,7 @@ export default function MyApplications() {
                     Award: {formatCurrency(app.scholarshipAmount)} • Applied on{" "}
                     {app.appliedAt?.toDate
                       ? app.appliedAt.toDate().toLocaleDateString()
-                      : "Just now"}
+                      : app.appliedAtFormatted || "Just now"}
                   </p>
                 </div>
 
@@ -86,7 +72,6 @@ export default function MyApplications() {
                 </span>
               </div>
 
-              {/* Uploaded documents */}
               {app.documents?.length > 0 && (
                 <div className="text-sm">
                   <span className="font-medium text-slate-700">Uploaded Documents: </span>
@@ -106,7 +91,6 @@ export default function MyApplications() {
                 </div>
               )}
 
-              {/* Admin decision remarks */}
               {app.adminRemarks && (
                 <div className="text-sm bg-slate-50 border border-slate-200 rounded-lg p-3">
                   <span className="font-medium text-slate-800">Admin Remarks: </span>

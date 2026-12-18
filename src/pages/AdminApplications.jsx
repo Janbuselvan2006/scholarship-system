@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { collection, doc, getDocs, serverTimestamp, updateDoc } from "firebase/firestore";
-import { db } from "../firebase/config";
 import { formatCurrency, STATUS_STYLES } from "../utils/constants";
+import { getAllApplications, reviewApplication } from "../utils/dataService";
 
 export default function AdminApplications() {
   const [applications, setApplications] = useState([]);
@@ -13,14 +12,9 @@ export default function AdminApplications() {
   async function loadApplications() {
     setLoading(true);
     try {
-      const snap = await getDocs(collection(db, "applications"));
-      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-
-      // Newest first
-      list.sort((a, b) => (b.appliedAt?.seconds || 0) - (a.appliedAt?.seconds || 0));
+      const list = await getAllApplications();
       setApplications(list);
 
-      // Initialize editable remarks map
       const initialRemarks = {};
       for (const app of list) {
         initialRemarks[app.id] = app.adminRemarks || "";
@@ -35,16 +29,11 @@ export default function AdminApplications() {
     loadApplications();
   }, []);
 
-  // Approve or reject an application in Firestore
   async function handleDecision(appId, status) {
     setUpdatingId(appId);
     try {
       const adminRemarks = (remarksMap[appId] || "").trim();
-      await updateDoc(doc(db, "applications", appId), {
-        status,
-        adminRemarks,
-        reviewedAt: serverTimestamp(),
-      });
+      await reviewApplication(appId, status, adminRemarks);
 
       setApplications((prev) =>
         prev.map((app) => (app.id === appId ? { ...app, status, adminRemarks } : app))
@@ -67,7 +56,6 @@ export default function AdminApplications() {
           </p>
         </div>
 
-        {/* Status filter pills */}
         <div className="flex items-center gap-2">
           {["all", "pending", "approved", "rejected"].map((statusKey) => (
             <button
@@ -118,7 +106,6 @@ export default function AdminApplications() {
                 </span>
               </div>
 
-              {/* Student snapshot */}
               {app.studentSnapshot && (
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-slate-50 p-3 rounded-lg border border-slate-100">
                   <div>
@@ -148,7 +135,6 @@ export default function AdminApplications() {
                 </p>
               )}
 
-              {/* Uploaded documents */}
               {app.documents?.length > 0 && (
                 <div className="text-sm">
                   <span className="font-medium text-slate-700">Documents: </span>
@@ -168,7 +154,6 @@ export default function AdminApplications() {
                 </div>
               )}
 
-              {/* Remarks + Approve / Reject actions */}
               <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                 <input
                   type="text"
