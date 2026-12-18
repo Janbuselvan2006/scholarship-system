@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import GoogleAuthButton from "../components/GoogleAuthButton";
-import { useAuth } from "../context/AuthContext";
+import { formatAuthError, useAuth } from "../context/AuthContext";
 
 export default function Register() {
   const { registerUser } = useAuth();
@@ -21,10 +21,9 @@ export default function Register() {
 
     try {
       await registerUser(email.trim(), password, name.trim(), role);
-      // Send new students straight to complete their profile; admins to manage scholarships
       navigate(role === "admin" ? "/admin/scholarships" : "/profile");
     } catch (err) {
-      setError(err.message || "Failed to create account.");
+      setError(formatAuthError(err, "Failed to create account."));
     } finally {
       setSubmitting(false);
     }
@@ -81,7 +80,6 @@ export default function Register() {
           />
         </div>
 
-        {/* Role selector kept open for easy hackathon testing; restrict in production */}
         <div>
           <label className="block text-sm font-medium text-slate-700 mb-1">Account Role</label>
           <select
@@ -103,7 +101,7 @@ export default function Register() {
         </button>
       </form>
 
-      <GoogleAuthButton disabled={submitting} onError={setError} />
+      <GoogleAuthButton disabled={submitting} onError={setError} role={role} />
 
       <p className="text-sm text-slate-600 mt-5 text-center">
         Already registered?{" "}

@@ -4,6 +4,13 @@ import { useAuth } from "../context/AuthContext";
 import { formatCurrency, STATUS_STYLES } from "../utils/constants";
 import { getStudentApplications } from "../utils/dataService";
 
+function formatTimestamp(ts, fallback) {
+  if (!ts) return fallback || "Just now";
+  if (typeof ts.toDate === "function") return ts.toDate().toLocaleDateString();
+  if (ts.seconds) return new Date(ts.seconds * 1000).toLocaleDateString();
+  return new Date(ts).toLocaleDateString();
+}
+
 export default function MyApplications() {
   const { user } = useAuth();
   const [applications, setApplications] = useState([]);
@@ -57,15 +64,16 @@ export default function MyApplications() {
                   </h2>
                   <p className="text-sm text-slate-500">
                     Award: {formatCurrency(app.scholarshipAmount)} • Applied on{" "}
-                    {app.appliedAt?.toDate
-                      ? app.appliedAt.toDate().toLocaleDateString()
-                      : app.appliedAtFormatted || "Just now"}
+                    {formatTimestamp(
+                      app.submittedAt || app.appliedAt,
+                      app.submittedAtFormatted || app.appliedAtFormatted
+                    )}
                   </p>
                 </div>
 
                 <span
                   className={`px-3 py-1 rounded-full text-xs font-semibold border capitalize ${
-                    STATUS_STYLES[app.status] || STATUS_STYLES.pending
+                    STATUS_STYLES[app.status] || STATUS_STYLES.SUBMITTED
                   }`}
                 >
                   {app.status}
@@ -95,6 +103,23 @@ export default function MyApplications() {
                 <div className="text-sm bg-slate-50 border border-slate-200 rounded-lg p-3">
                   <span className="font-medium text-slate-800">Admin Remarks: </span>
                   <span className="text-slate-700">{app.adminRemarks}</span>
+                </div>
+              )}
+
+              {app.history?.length > 0 && (
+                <div className="text-xs text-slate-500 pt-1 border-t border-slate-100 space-y-1">
+                  <p className="font-medium text-slate-600">Status History</p>
+                  <ul className="space-y-0.5">
+                    {app.history.map((entry, idx) => (
+                      <li key={idx}>
+                        <span className="capitalize font-medium text-slate-700">
+                          {entry.status}
+                        </span>
+                        {entry.note ? ` — ${entry.note}` : ""} (
+                        {formatTimestamp(entry.changedAt)})
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               )}
             </div>

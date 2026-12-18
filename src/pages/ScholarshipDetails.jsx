@@ -7,7 +7,12 @@ import {
   hasAppliedToScholarship,
   toggleSavedScholarship,
 } from "../utils/dataService";
-import { checkEligibility } from "../utils/eligibility";
+import {
+  checkEligibility,
+  extractScholarshipCriteria,
+  getScholarshipDocs,
+  getStudentPercentage,
+} from "../utils/eligibility";
 
 /**
  * Buddy4Study-style Scholarship Details page with:
@@ -57,6 +62,9 @@ export default function ScholarshipDetails() {
 
   const isStudent = user && profile?.role === "student";
   const eligibility = isStudent ? checkEligibility(profile, scholarship) : null;
+  const criteria = extractScholarshipCriteria(scholarship);
+  const requiredDocs = getScholarshipDocs(scholarship);
+  const studentPct = getStudentPercentage(profile);
   const deadlineBadge = getDeadlineBadge(scholarship.deadline, scholarship.statusTag);
   const isSaved = (profile?.savedScholarships || []).includes(scholarship.id);
 
@@ -69,40 +77,60 @@ export default function ScholarshipDetails() {
   const criteriaRows = [
     {
       label: "Minimum Marks",
-      required: `${scholarship.minMarks}% or above in previous qualifying exam`,
+      required: `${scholarship.minMarks}% or above`,
       yours: isStudent ? `${profile.marks || "—"}%` : "Login to check",
       passed: eligibility?.checks?.marks,
     },
     {
       label: "Annual Family Income",
-      required: `Up to ${formatCurrency(scholarship.maxIncome)} from all sources`,
+      required: `Up to ${formatCurrency(scholarship.maxIncome)}`,
       yours: isStudent ? formatCurrency(profile.familyIncome) : "Login to check",
-      passed: eligibility?.checks?.income,
+      passed: eligibility?.checks?.familyIncome,
     },
     {
       label: "Category",
-      required: (scholarship.eligibleCategories || ["All"]).join(", "),
+      required: criteria.eligibleCategories.join(", "),
       yours: isStudent ? profile.category || "—" : "Login to check",
       passed: eligibility?.checks?.category,
     },
     {
-      label: "Course / Education Level",
+      label: "Course / Level",
       required: (scholarship.eligibleCourses || ["All"]).join(", "),
       yours: isStudent ? profile.course || "—" : "Login to check",
       passed: eligibility?.checks?.course,
     },
     {
-      label: "State / Domicile",
+      label: "State / Region",
       required: scholarship.state || "All India",
       yours: isStudent ? profile.state || "All India" : "Login to check",
       passed: eligibility?.checks?.state,
     },
     {
-      label: "Gender / Identity",
+      label: "Gender",
       required: scholarship.gender || "All",
       yours: isStudent ? profile.gender || "All" : "Login to check",
       passed: eligibility?.checks?.gender,
     },
+    ...(criteria.requireDisability
+      ? [
+        {
+          label: "Disability (PwD)",
+          required: "Yes",
+          yours: isStudent ? (profile.disability ? "Yes" : "No") : "Login to check",
+          passed: eligibility?.checks?.disability,
+        },
+      ]
+      : []),
+    ...(criteria.requireFirstGen
+      ? [
+        {
+          label: "First-Gen Learner",
+          required: "Yes",
+          yours: isStudent ? (profile.firstGenLearner ? "Yes" : "No") : "Login to check",
+          passed: eligibility?.checks?.firstGenLearner,
+        },
+      ]
+      : []),
   ];
 
   const renderApplyButton = (extraClass = "") => {
@@ -268,11 +296,10 @@ export default function ScholarshipDetails() {
           <h2 className="text-lg font-bold text-blue-900">Eligibility Criteria</h2>
           {isStudent && (
             <span
-              className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                eligibility.eligible
+              className={`px-3 py-1 rounded-full text-xs font-semibold ${eligibility.eligible
                   ? "bg-emerald-100 text-emerald-800"
                   : "bg-rose-100 text-rose-800"
-              }`}
+                }`}
             >
               {eligibility.eligible ? "✓ You Meet All Criteria" : "Criteria Not Met"}
             </span>
@@ -307,64 +334,60 @@ export default function ScholarshipDetails() {
             </div>
           ))}
         </div>
-      </section>
-
-      {/* 3. Benefits */}
-      <section
-        id="benefits"
-        className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-3"
-      >
-        <h2 className="text-lg font-bold text-blue-900 border-b border-slate-100 pb-2">
-          Benefits
-        </h2>
-        <div className="bg-blue-50 border border-blue-100 rounded-xl p-4">
-          <p className="text-xs text-blue-700 font-semibold uppercase tracking-wide">
-            Scholarship Award
-          </p>
-          <p className="text-2xl font-extrabold text-blue-950 mt-0.5">
-            Up to {formatCurrency(scholarship.amount)}
-          </p>
-        </div>
-        <ul className="list-disc list-inside text-sm text-slate-700 space-y-1">
-          <li>Direct financial support toward tuition, admission, and examination fees.</li>
-          <li>Covers essential academic expenses including books and study materials.</li>
-          <li>Transparent online application and status tracking through ScholarMatch.</li>
-        </ul>
-      </section>
-
-      {/* 4. Documents Required */}
-      <section
-        id="documents"
-        className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-3"
-      >
-        <h2 className="text-lg font-bold text-blue-900 border-b border-slate-100 pb-2">
-          Documents Required
-        </h2>
-        <ul className="list-disc list-inside text-sm text-slate-700 space-y-1.5">
-          {(scholarship.requiredDocuments || ["Latest Marksheet", "Income Certificate"]).map(
-            (docName, idx) => (
-              <li key={idx}>{docName}</li>
-            )
-          )}
-        </ul>
-      </section>
-
-      {/* 5. How can you apply? */}
-      <section
-        id="how-to-apply"
-        className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4"
-      >
-        <h2 className="text-lg font-bold text-blue-900 border-b border-slate-100 pb-2">
-          How can you apply?
-        </h2>
-        <ol className="list-decimal list-inside text-sm text-slate-700 space-y-1.5">
-          <li>Click the &ldquo;Apply Now&rdquo; button below to start your application.</li>
-          <li>Sign in or register as a student and ensure your profile details are complete.</li>
-          <li>Upload scanned copies of all required documents (PDF, JPG, or PNG).</li>
-          <li>Review your details and click Submit, then track approval under My Applications.</li>
-        </ol>
-        <div className="pt-2">{renderApplyButton()}</div>
-      </section>
     </div>
+
+      {/* Required Documents & Apply Footer */ }
+  <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+    <div>
+      <h2 className="text-lg font-bold text-slate-900 mb-2">Documents Required</h2>
+      <ul className="list-disc list-inside text-sm text-slate-600 space-y-1">
+        {(scholarship.requiredDocuments || ["Latest Marksheet", "Income Certificate"]).map(
+          (docName, idx) => (
+            <li key={idx}>{docName}</li>
+          )
+        )}
+      </ul>
+    </div>
+
+    <div className="shrink-0">
+      {!user ? (
+        <Link
+          to="/login"
+          className="inline-block px-6 py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-semibold text-sm transition"
+        >
+          Login to Apply
+        </Link>
+      ) : profile?.role === "admin" ? (
+        <Link
+          to="/admin/scholarships"
+          className="inline-block px-6 py-3 rounded-xl bg-slate-800 text-white font-semibold text-sm"
+        >
+          Manage in Admin
+        </Link>
+      ) : alreadyApplied ? (
+        <Link
+          to="/applications"
+          className="inline-block px-6 py-3 rounded-xl bg-emerald-600 text-white font-semibold text-sm"
+        >
+          Already Applied — Track Status
+        </Link>
+      ) : eligibility?.eligible ? (
+        <Link
+          to={`/apply/${scholarship.id}`}
+          className="inline-block px-6 py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-semibold text-sm transition"
+        >
+          Apply Now →
+        </Link>
+      ) : (
+        <Link
+          to="/profile"
+          className="inline-block px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-semibold text-sm transition"
+        >
+          Update Profile to Qualify
+        </Link>
+      )}
+    </div>
+  </div>
+    </div >
   );
 }

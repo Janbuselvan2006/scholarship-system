@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import GoogleAuthButton from "../components/GoogleAuthButton";
-import { useAuth } from "../context/AuthContext";
+import { formatAuthError, useAuth } from "../context/AuthContext";
 import { isFirebaseConfigured } from "../lib/firebase";
 
 export default function Login() {
@@ -22,7 +22,7 @@ export default function Login() {
       await loginUser(email.trim(), password);
       navigate("/");
     } catch (err) {
-      setError(err.message || "Failed to sign in. Check your email and password.");
+      setError(formatAuthError(err, "Failed to sign in. Check your email and password."));
     } finally {
       setSubmitting(false);
     }

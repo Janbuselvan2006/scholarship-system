@@ -8,7 +8,7 @@ import {
   signOut,
   updateProfile,
 } from "firebase/auth";
-import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
+import { createStudent, createUser, getStudent, getUser } from "../lib/db";
 import { auth, db, isFirebaseConfigured } from "../lib/firebase";
 import {
   getDemoSession,
@@ -19,6 +19,8 @@ import {
 
 const AuthContext = createContext(null);
 const googleProvider = new GoogleAuthProvider();
+// Prevents onAuthStateChanged from racing with registerUser/loginWithGoogle before users/{uid} is written
+let authSetupInProgress = false;
 
 function ensureConfigured({ requireDb = false } = {}) {
   if (!isFirebaseConfigured || !auth || (requireDb && !db)) {
@@ -26,37 +28,60 @@ function ensureConfigured({ requireDb = false } = {}) {
   }
 }
 
-function buildUserProfile(firebaseUser, { name = "", role = "student" } = {}) {
+function buildEmptyStudentProfile(firebaseUser, name = "") {
   return {
-    uid: firebaseUser.uid,
     name: name || firebaseUser.displayName || "",
-    email: firebaseUser.email || "",
-    role, // "student" or "admin"
-    marks: "",
-    familyIncome: "",
+    dob: "",
+    gender: "All",
     category: "",
     course: "",
+    yearOfStudy: "",
+    percentage: "",
+    familyIncome: "",
     state: "All India",
-    gender: "All",
+    disability: false,
+    firstGenLearner: false,
     savedScholarships: [],
-    institution: "",
-    phone: "",
-    createdAt: serverTimestamp(),
   };
 }
 
+async function ensureAccountDocs(firebaseUser, { name = "", role = "student" } = {}) {
+  let userDoc = await getUser(firebaseUser.uid);
+  const resolvedRole = userDoc?.role || role;
+
+  if (!userDoc) {
+    userDoc = await createUser(firebaseUser.uid, {
+      uid: firebaseUser.uid,
+      email: firebaseUser.email || "",
+      name: name || firebaseUser.displayName || "",
+      role: resolvedRole,
+    });
+  }
+
+  if (resolvedRole === "student") {
+    const existingStudent = await getStudent(firebaseUser.uid);
+    if (!existingStudent) {
+      await createStudent(firebaseUser.uid, buildEmptyStudentProfile(firebaseUser, name));
+    }
+  }
+}
+
 /**
- * Create a new email/password user and store users/{uid} in Firestore.
+ * Create a new email/password user and store users/{uid} (and students/{uid} for students).
  */
 export async function registerUser(email, password, name, role = "student") {
   ensureConfigured({ requireDb: true });
-  const cred = await createUserWithEmailAndPassword(auth, email, password);
-  if (name) {
-    await updateProfile(cred.user, { displayName: name });
+  authSetupInProgress = true;
+  try {
+    const cred = await createUserWithEmailAndPassword(auth, email, password);
+    if (name) {
+      await updateProfile(cred.user, { displayName: name });
+    }
+    await ensureAccountDocs(cred.user, { name, role });
+    return cred.user;
+  } finally {
+    authSetupInProgress = false;
   }
-  const newProfile = buildUserProfile(cred.user, { name, role });
-  await setDoc(doc(db, "users", cred.user.uid), newProfile);
-  return cred.user;
 }
 
 /**
@@ -69,19 +94,38 @@ export async function loginUser(email, password) {
 }
 
 /**
- * Sign in with Google popup and create users/{uid} with role "student" on first login.
+ * Sign in with Google popup and initialize users/{uid} (+ students/{uid} if student) on first login.
  */
-export async function loginWithGoogle() {
+export async function loginWithGoogle(role = "student") {
   ensureConfigured({ requireDb: true });
-  const cred = await signInWithPopup(auth, googleProvider);
-  const userRef = doc(db, "users", cred.user.uid);
-  const snap = await getDoc(userRef);
-
-  if (!snap.exists()) {
-    await setDoc(userRef, buildUserProfile(cred.user, { role: "student" }));
+  authSetupInProgress = true;
+  try {
+    const cred = await signInWithPopup(auth, googleProvider);
+    await ensureAccountDocs(cred.user, { role });
+    return cred.user;
+  } finally {
+    authSetupInProgress = false;
   }
+}
 
-  return cred.user;
+const AUTH_ERROR_MESSAGES = {
+  "auth/email-already-in-use":
+    "This email is already registered. Please sign in on the Login page instead.",
+  "auth/invalid-credential": "Invalid email or password. Please check and try again.",
+  "auth/wrong-password": "Incorrect password. Please try again.",
+  "auth/user-not-found": "No account found with this email.",
+  "auth/weak-password": "Password must be at least 6 characters.",
+  "auth/operation-not-allowed":
+    "Email/Password sign-in is disabled. Enable it in Firebase Console -> Authentication -> Sign-in method.",
+  "auth/popup-closed-by-user": "Google sign-in popup was closed before completing.",
+  "auth/unauthorized-domain":
+    "This domain is not authorized for Google Sign-In. Add localhost under Firebase Console -> Authentication -> Settings -> Authorized domains.",
+};
+
+/** Map Firebase Auth error codes to clear user-facing messages. */
+export function formatAuthError(err, fallback = "Authentication failed. Please try again.") {
+  if (!err) return fallback;
+  return AUTH_ERROR_MESSAGES[err.code] || err.message || fallback;
 }
 
 /**
@@ -95,22 +139,38 @@ export async function logout() {
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [profile, setProfile] = useState(null);
+  const [userDoc, setUserDoc] = useState(null);
+  const [student, setStudent] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Load user's profile from Firestore or localStorage demo store
+  // Load user & student profile from Firestore or localStorage demo store
   async function loadUserProfile(uid) {
     if (!isFirebaseConfigured) {
       const found = getDemoUsers().find((u) => u.uid === uid) || null;
-      setProfile(found);
+      setUserDoc(found);
+      setStudent(found?.role === "student" ? found : null);
       return;
     }
-    const snap = await getDoc(doc(db, "users", uid));
-    if (snap.exists()) {
-      setProfile(snap.data());
+
+    let loadedUser = await getUser(uid);
+    // Recover orphan Firebase Auth accounts (e.g. if previous signup failed Firestore write)
+    if (!loadedUser && auth?.currentUser?.uid === uid) {
+      await ensureAccountDocs(auth.currentUser, { role: "student" });
+      loadedUser = await getUser(uid);
+    }
+
+    if (!loadedUser) {
+      setUserDoc((prev) => (prev?.uid === uid ? prev : null));
+      setStudent((prev) => (prev?.id === uid ? prev : null));
+      return;
+    }
+
+    setUserDoc(loadedUser);
+    if (loadedUser.role === "student") {
+      const loadedStudent = await getStudent(uid);
+      setStudent((prev) => loadedStudent ?? (prev?.id === uid ? prev : null));
     } else {
-      // Avoid overwriting a profile just set locally during registration/first Google login
-      setProfile((prev) => (prev?.uid === uid ? prev : null));
+      setStudent(null);
     }
   }
 
@@ -121,7 +181,8 @@ export function AuthProvider({ children }) {
       if (session) {
         const fresh = getDemoUsers().find((u) => u.uid === session.uid) || session;
         setUser({ uid: fresh.uid, email: fresh.email });
-        setProfile(fresh);
+        setUserDoc(fresh);
+        setStudent(fresh.role === "student" ? fresh : null);
       }
       setLoading(false);
       return;
@@ -130,9 +191,12 @@ export function AuthProvider({ children }) {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       setUser(firebaseUser);
       if (firebaseUser) {
-        await loadUserProfile(firebaseUser.uid);
+        if (!authSetupInProgress) {
+          await loadUserProfile(firebaseUser.uid);
+        }
       } else {
-        setProfile(null);
+        setUserDoc(null);
+        setStudent(null);
       }
       setLoading(false);
     });
@@ -152,12 +216,16 @@ export function AuthProvider({ children }) {
         email,
         password,
         role,
-        marks: "",
+        dob: "",
+        percentage: "",
         familyIncome: "",
         category: "",
         course: "",
+        yearOfStudy: "",
         state: "All India",
         gender: "All",
+        disability: false,
+        firstGenLearner: false,
         savedScholarships: [],
         institution: "",
         phone: "",
@@ -165,7 +233,8 @@ export function AuthProvider({ children }) {
       saveDemoUsers([...users, newProfile]);
       setDemoSession(newProfile);
       setUser({ uid: newProfile.uid, email: newProfile.email });
-      setProfile(newProfile);
+      setUserDoc(newProfile);
+      setStudent(role === "student" ? newProfile : null);
       return newProfile;
     }
 
@@ -174,7 +243,7 @@ export function AuthProvider({ children }) {
     return firebaseUser;
   }
 
-  // Object-parameter wrapper kept for pages like Register.jsx
+  // Object-parameter wrapper kept for convenience
   async function register({ name, email, password, role = "student" }) {
     return handleRegisterUser(email, password, name, role);
   }
@@ -193,7 +262,8 @@ export function AuthProvider({ children }) {
       }
       setDemoSession(match);
       setUser({ uid: match.uid, email: match.email });
-      setProfile(match);
+      setUserDoc(match);
+      setStudent(match.role === "student" ? match : null);
       return match;
     }
 
@@ -202,13 +272,13 @@ export function AuthProvider({ children }) {
     return firebaseUser;
   }
 
-  async function handleLoginWithGoogle() {
+  async function handleLoginWithGoogle(role = "student") {
     if (!isFirebaseConfigured) {
       throw new Error(
         "Google Sign-In requires Firebase credentials in .env. Use Demo Login below or add .env."
       );
     }
-    const firebaseUser = await loginWithGoogle();
+    const firebaseUser = await loginWithGoogle(role);
     await loadUserProfile(firebaseUser.uid);
     return firebaseUser;
   }
@@ -217,11 +287,13 @@ export function AuthProvider({ children }) {
     if (!isFirebaseConfigured) {
       setDemoSession(null);
       setUser(null);
-      setProfile(null);
+      setUserDoc(null);
+      setStudent(null);
       return;
     }
     await logout();
-    setProfile(null);
+    setUserDoc(null);
+    setStudent(null);
   }
 
   // Re-fetch profile after the student updates their details
@@ -231,9 +303,13 @@ export function AuthProvider({ children }) {
     }
   }
 
+  const profile = userDoc ? { ...userDoc, ...(student || {}) } : null;
+
   const value = {
     user,
-    role: profile?.role ?? null,
+    role: userDoc?.role ?? null,
+    userDoc,
+    student,
     profile,
     loading,
     registerUser: handleRegisterUser,

@@ -1,14 +1,18 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { formatCurrency } from "../utils/constants";
 import {
   getScholarshipById,
   hasAppliedToScholarship,
   submitApplication,
   uploadDocument,
 } from "../utils/dataService";
-import { checkEligibility } from "../utils/eligibility";
-import { formatCurrency } from "../utils/constants";
+import {
+  checkEligibility,
+  getScholarshipDocs,
+  getStudentPercentage,
+} from "../utils/eligibility";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 
@@ -29,10 +33,11 @@ export default function ApplyScholarship() {
   useEffect(() => {
     async function load() {
       try {
-        const item = await getScholarshipById(scholarshipId);
+        const [item, applied] = await Promise.all([
+          getScholarshipById(scholarshipId),
+          hasAppliedToScholarship(user.uid, scholarshipId),
+        ]);
         setScholarship(item);
-
-        const applied = await hasAppliedToScholarship(user.uid, scholarshipId);
         setAlreadyApplied(applied);
       } finally {
         setLoading(false);
@@ -94,19 +99,24 @@ export default function ApplyScholarship() {
         scholarshipTitle: scholarship.title,
         scholarshipAmount: scholarship.amount,
         studentId: user.uid,
-        studentName: profile.name,
-        studentEmail: profile.email,
+        studentName: profile?.name || user.displayName || "",
+        studentEmail: profile?.email || user.email || "",
         studentSnapshot: {
-          marks: Number(profile.marks),
+          percentage: Number(getStudentPercentage(profile)),
           familyIncome: Number(profile.familyIncome),
           category: profile.category,
           course: profile.course,
+          yearOfStudy: profile.yearOfStudy ?? "",
+          state: profile.state || "All India",
+          gender: profile.gender || "All",
+          disability: Boolean(profile.disability),
+          firstGenLearner: Boolean(profile.firstGenLearner),
           institution: profile.institution || "",
         },
         eligibilityResult: eligibility,
         documents: uploadedDocs,
         statement: statement.trim(),
-        status: "pending",
+        status: "SUBMITTED",
         adminRemarks: "",
       });
 
@@ -132,6 +142,7 @@ export default function ApplyScholarship() {
   }
 
   const eligibility = checkEligibility(profile, scholarship);
+  const requiredDocs = getScholarshipDocs(scholarship);
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
@@ -176,11 +187,11 @@ export default function ApplyScholarship() {
             </div>
           )}
 
-          {scholarship.requiredDocuments?.length > 0 && (
+          {requiredDocs.length > 0 && (
             <div className="text-sm bg-slate-50 border border-slate-200 rounded-lg p-3">
               <p className="font-medium text-slate-800 mb-1">Required Documents:</p>
               <ul className="list-disc list-inside text-slate-600">
-                {scholarship.requiredDocuments.map((docName, idx) => (
+                {requiredDocs.map((docName, idx) => (
                   <li key={idx}>{docName}</li>
                 ))}
               </ul>

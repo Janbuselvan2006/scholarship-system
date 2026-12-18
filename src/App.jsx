@@ -32,6 +32,19 @@ function HomeRedirect() {
   );
 }
 
+// Keeps signed-in admins in the Admin portal rather than showing Student discovery pages
+function StudentOrGuestRoute({ children }) {
+  const { role, loading } = useAuth();
+
+  if (loading) {
+    return <p className="text-center text-slate-500 mt-10">Loading...</p>;
+  }
+  if (role === "admin") {
+    return <Navigate to="/admin/scholarships" replace />;
+  }
+  return children;
+}
+
 export default function App() {
   return (
     <AuthProvider>
@@ -53,9 +66,23 @@ export default function App() {
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
 
-              {/* Public Buddy4Study-style discovery & details routes */}
-              <Route path="/scholarships" element={<Scholarships />} />
-              <Route path="/scholarship/:scholarshipId" element={<ScholarshipDetails />} />
+              {/* Public / Student scholarship discovery & details routes */}
+              <Route
+                path="/scholarships"
+                element={
+                  <StudentOrGuestRoute>
+                    <Scholarships />
+                  </StudentOrGuestRoute>
+                }
+              />
+              <Route
+                path="/scholarship/:scholarshipId"
+                element={
+                  <StudentOrGuestRoute>
+                    <ScholarshipDetails />
+                  </StudentOrGuestRoute>
+                }
+              />
 
               {/* Student Protected Routes */}
               <Route

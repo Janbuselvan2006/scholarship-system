@@ -13,8 +13,10 @@ import {
 } from "../utils/dataService";
 import {
   checkEligibility,
+  extractScholarshipCriteria,
   getRecommendedScholarships,
   isProfileComplete,
+  isScholarshipActive,
 } from "../utils/eligibility";
 
 export default function Scholarships() {
@@ -46,7 +48,7 @@ export default function Scholarships() {
           getScholarships(),
           getBanners(),
         ]);
-        setScholarships(allScholarships.filter((s) => s.isActive !== false));
+        setScholarships(allScholarships.filter(isScholarshipActive));
         setBanners(bannerSlides);
 
         if (user && profile?.role === "student") {
@@ -111,9 +113,10 @@ export default function Scholarships() {
     const list = scholarships
       .map((s) => ({
         scholarship: s,
+        criteria: extractScholarshipCriteria(s),
         eligibility: isStudent ? checkEligibility(profile, s) : null,
       }))
-      .filter(({ scholarship, eligibility }) => {
+      .filter(({ scholarship, criteria, eligibility }) => {
         if (activeTab === "Live" && (scholarship.statusTag || "Live") !== "Live") {
           return false;
         }
@@ -129,20 +132,20 @@ export default function Scholarships() {
         if (typeFilter !== "All" && scholarship.scholarshipType !== typeFilter) {
           return false;
         }
-        if (stateFilter !== "All" && (scholarship.state || "All India") !== stateFilter) {
+        if (stateFilter !== "All" && criteria.state !== stateFilter) {
           return false;
         }
-        if (genderFilter !== "All" && (scholarship.gender || "All") !== genderFilter) {
+        if (genderFilter !== "All" && criteria.gender !== genderFilter) {
           return false;
         }
         if (courseFilters.length > 0) {
-          const courses = scholarship.eligibleCourses || ["All"];
+          const courses = criteria.eligibleCourses;
           const matchesAny =
             courses.includes("All") || courseFilters.some((c) => courses.includes(c));
           if (!matchesAny) return false;
         }
         if (categoryFilter !== "All") {
-          const cats = scholarship.eligibleCategories || ["All"];
+          const cats = criteria.eligibleCategories;
           if (!cats.includes("All") && !cats.includes(categoryFilter)) return false;
         }
         if (onlyEligible && isStudent && !eligibility?.eligible) {
@@ -226,9 +229,8 @@ export default function Scholarships() {
         </div>
       )}
 
-      {/* Buddy4Study 3-Column Discovery Dashboard */}
+      {/* Buddy4Study 2-Column Discovery Dashboard (Left Filters + Main Grid) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Sidebar: Filters */}
         <div className="lg:col-span-3">
           <FilterSidebar
             courseFilters={courseFilters}
@@ -248,7 +250,6 @@ export default function Scholarships() {
           />
         </div>
 
-        {/* Main Scholarships Area */}
         <div className="lg:col-span-9 space-y-5">
           <div>
             <h1 className="text-xl font-bold text-slate-900">

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { formatCurrency, getDeadlineBadge } from "../utils/constants";
+import { extractScholarshipCriteria } from "../utils/eligibility";
 
 /**
  * Buddy4Study-inspired scholarship card:
@@ -18,8 +19,9 @@ export default function ScholarshipCard({
   highlighted = false,
   featured = false,
 }) {
-  const categories = (scholarship.eligibleCategories || ["All"]).join(", ");
-  const courses = (scholarship.eligibleCourses || ["All"]).join(", ");
+  const criteria = extractScholarshipCriteria(scholarship);
+  const categories = criteria.eligibleCategories.join(", ");
+  const courses = criteria.eligibleCourses.join(", ");
   const deadlineBadge = getDeadlineBadge(scholarship.deadline, scholarship.statusTag);
 
   return (
@@ -102,7 +104,8 @@ export default function ScholarshipCard({
               Eligibility
             </span>
             <p className={highlighted ? "text-white/95" : "text-slate-700"}>
-              {scholarship.minMarks}%+ marks • Income ≤ {formatCurrency(scholarship.maxIncome)} •{" "}
+              {criteria.minPercentage !== "" ? `${criteria.minPercentage}%+` : "Any"} marks •
+              Income ≤ {criteria.maxIncome !== "" ? formatCurrency(criteria.maxIncome) : "Any"} •{" "}
               {courses} ({categories})
             </p>
           </div>

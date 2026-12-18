@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { formatAuthError, useAuth } from "../context/AuthContext";
 
 /**
  * Shared Google Sign-In button with divider for Login and Register pages.
  */
-export default function GoogleAuthButton({ disabled = false, onError }) {
+export default function GoogleAuthButton({ disabled = false, onError, role = "student" }) {
   const { loginWithGoogle } = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
@@ -14,18 +14,10 @@ export default function GoogleAuthButton({ disabled = false, onError }) {
     onError?.("");
     setLoading(true);
     try {
-      await loginWithGoogle();
+      await loginWithGoogle(role);
       navigate("/");
     } catch (err) {
-      if (err.code === "auth/popup-closed-by-user") {
-        onError?.("Google sign-in popup was closed before completing.");
-      } else if (err.code === "auth/unauthorized-domain") {
-        onError?.(
-          "This domain is not authorized for Google Sign-In. Add localhost under Firebase Console -> Authentication -> Settings -> Authorized domains."
-        );
-      } else {
-        onError?.(err.message || "Failed to sign in with Google.");
-      }
+      onError?.(formatAuthError(err, "Failed to sign in with Google."));
     } finally {
       setLoading(false);
     }
