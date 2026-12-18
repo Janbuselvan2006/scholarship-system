@@ -1,32 +1,66 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Helper function to check if signed-in user is an admin
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
     function isAdmin() {
-      return request.auth != null &&
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "admin";
     }
 
-    // Users collection: users can read/write their own profile; admins can read all
-    match /users/{userId} {
-      allow read: if request.auth != null && (request.auth.uid == userId || isAdmin());
-      allow create: if request.auth != null && request.auth.uid == userId;
-      allow update: if request.auth != null && request.auth.uid == userId;
+    // Users collection: users access own doc first (short-circuits before isAdmin); admins have full control
+    match /users/{uid} {
+      allow read: if (isSignedIn() && request.auth.uid == uid) || isAdmin();
+      allow create: if (
+        isSignedIn() &&
+        request.auth.uid == uid &&
+        request.resource.data.role in ["student", "admin"]
+      ) || isAdmin();
+      allow update: if (
+        isSignedIn() &&
+        request.auth.uid == uid &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(["role"])
+      ) || isAdmin();
+      allow delete: if isAdmin();
     }
 
-    // Scholarships collection: any signed-in user can read; only admins can create/update/delete
+    // Students collection: students can read/write own doc first; admins have full control
+    match /students/{uid} {
+      allow read, write: if (isSignedIn() && request.auth.uid == uid) || isAdmin();
+    }
+
+    // Scholarships collection: public read for discovery page; only admins can write
     match /scholarships/{scholarshipId} {
-      allow read: if request.auth != null;
+      allow read: if true;
       allow create, update, delete: if isAdmin();
     }
 
-    // Applications collection: students read/create their own; admins read/update all
+    // Public banner carousel settings: anyone can view; only admins can upload/reorder
+    match /settings/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Applications collection: admins have full control; students create as SUBMITTED, read own, and cannot change status/history
     match /applications/{applicationId} {
-      allow read: if request.auth != null &&
-        (resource.data.studentId == request.auth.uid || isAdmin());
-      allow create: if request.auth != null &&
-        request.resource.data.studentId == request.auth.uid;
-      allow update: if isAdmin();
+      allow read: if isAdmin() || (
+        isSignedIn() &&
+        resource.data.studentId == request.auth.uid
+      );
+      allow create: if isAdmin() || (
+        isSignedIn() &&
+        request.resource.data.studentId == request.auth.uid &&
+        request.resource.data.status == "SUBMITTED"
+      );
+      allow update: if isAdmin() || (
+        isSignedIn() &&
+        resource.data.studentId == request.auth.uid &&
+        request.resource.data.studentId == resource.data.studentId &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(["status", "history"])
+      );
       allow delete: if isAdmin();
     }
   }

@@ -1,39 +1,150 @@
 import { useEffect, useState } from "react";
-import { CATEGORIES, COURSES } from "../utils/constants";
+import {
+  CATEGORIES,
+  COURSES,
+  GENDERS,
+  SCHOLARSHIP_TYPES,
+  STATES,
+  STATUS_TAGS,
+} from "../utils/constants";
+import {
+  extractScholarshipCriteria,
+  getScholarshipDocs,
+  isScholarshipActive,
+} from "../utils/eligibility";
 
 const EMPTY_FORM = {
   title: "",
   provider: "",
+  scholarshipType: "Government",
+  statusTag: "Live",
+  state: "All India",
+  gender: "All",
   amount: "",
   deadline: "",
   description: "",
-  minMarks: "",
+  minPercentage: "",
   maxIncome: "",
   eligibleCategories: ["All"],
   eligibleCourses: ["All"],
-  requiredDocumentsText: "Latest Marksheet, Income Certificate",
-  isActive: true,
+  requireDisability: false,
+  requireFirstGen: false,
+  requiredDocsText: "Latest Marksheet, Income Certificate",
+  active: true,
 };
 
+function buildRulesFromForm(form) {
+  const rules = [];
+
+  if (form.minPercentage !== "") {
+    rules.push({
+      field: "percentage",
+      op: ">=",
+      value: Number(form.minPercentage),
+      label: `Minimum ${form.minPercentage}% marks`,
+    });
+  }
+
+  if (form.maxIncome !== "") {
+    rules.push({
+      field: "familyIncome",
+      op: "<=",
+      value: Number(form.maxIncome),
+      label: `Annual income <= ${Number(form.maxIncome).toLocaleString("en-IN")}`,
+    });
+  }
+
+  if (!form.eligibleCategories.includes("All")) {
+    rules.push({
+      field: "category",
+      op: "in",
+      value: form.eligibleCategories,
+      label: `Categories: ${form.eligibleCategories.join(", ")}`,
+    });
+  }
+
+  if (!form.eligibleCourses.includes("All")) {
+    rules.push({
+      field: "course",
+      op: "in",
+      value: form.eligibleCourses,
+      label: `Courses: ${form.eligibleCourses.join(", ")}`,
+    });
+  }
+
+  if (form.state && form.state !== "All India") {
+    rules.push({
+      field: "state",
+      op: "in",
+      value: [form.state],
+      label: `State: ${form.state}`,
+    });
+  }
+
+  if (form.gender && form.gender !== "All") {
+    rules.push({
+      field: "gender",
+      op: "==",
+      value: form.gender,
+      label: `Gender: ${form.gender}`,
+    });
+  }
+
+  if (form.requireDisability) {
+    rules.push({
+      field: "disability",
+      op: "==",
+      value: true,
+      label: "Students with disability only",
+    });
+  }
+
+  if (form.requireFirstGen) {
+    rules.push({
+      field: "firstGenLearner",
+      op: "==",
+      value: true,
+      label: "First-generation learners only",
+    });
+  }
+
+  return rules;
+}
+
 /**
- * Reusable form used by Admin to create or edit a scholarship.
+ * Reusable form used by Admin to create or edit a scholarship using rules[], requiredDocs[], and active.
  */
 export default function ScholarshipForm({ initialData, onSave, onCancel, saving }) {
   const [form, setForm] = useState(EMPTY_FORM);
 
   useEffect(() => {
     if (initialData) {
+      const criteria = extractScholarshipCriteria(initialData);
       setForm({
         ...EMPTY_FORM,
-        ...initialData,
-        requiredDocumentsText: (initialData.requiredDocuments || []).join(", "),
+        title: initialData.title || "",
+        provider: initialData.provider || "",
+        scholarshipType: initialData.scholarshipType || "Government",
+        statusTag: initialData.statusTag || "Live",
+        state: criteria.state,
+        gender: criteria.gender,
+        amount: initialData.amount ?? "",
+        deadline: initialData.deadline || "",
+        description: initialData.description || "",
+        minPercentage: criteria.minPercentage,
+        maxIncome: criteria.maxIncome,
+        eligibleCategories: criteria.eligibleCategories,
+        eligibleCourses: criteria.eligibleCourses,
+        requireDisability: criteria.requireDisability,
+        requireFirstGen: criteria.requireFirstGen,
+        requiredDocsText: getScholarshipDocs(initialData).join(", "),
+        active: isScholarshipActive(initialData),
       });
     } else {
       setForm(EMPTY_FORM);
     }
   }, [initialData]);
 
-  // Toggle multi-select checkboxes while handling the "All" option cleanly
   function toggleSelection(field, value) {
     setForm((prev) => {
       const current = prev[field];
@@ -52,7 +163,7 @@ export default function ScholarshipForm({ initialData, onSave, onCancel, saving 
 
   function handleSubmit(e) {
     e.preventDefault();
-    const requiredDocuments = form.requiredDocumentsText
+    const requiredDocs = form.requiredDocsText
       .split(",")
       .map((doc) => doc.trim())
       .filter(Boolean);
@@ -60,15 +171,16 @@ export default function ScholarshipForm({ initialData, onSave, onCancel, saving 
     onSave({
       title: form.title.trim(),
       provider: form.provider.trim(),
+      scholarshipType: form.scholarshipType,
+      statusTag: form.statusTag,
+      state: form.state,
+      gender: form.gender,
       amount: Number(form.amount),
       deadline: form.deadline,
       description: form.description.trim(),
-      minMarks: Number(form.minMarks),
-      maxIncome: Number(form.maxIncome),
-      eligibleCategories: form.eligibleCategories,
-      eligibleCourses: form.eligibleCourses,
-      requiredDocuments,
-      isActive: form.isActive,
+      requiredDocs,
+      rules: buildRulesFromForm(form),
+      active: form.active,
     });
   }
 
@@ -107,6 +219,68 @@ export default function ScholarshipForm({ initialData, onSave, onCancel, saving 
         </div>
 
         <div>
+          <label className="block text-sm font-medium text-slate-700 mb-1">
+            Scholarship Type
+          </label>
+          <select
+            value={form.scholarshipType}
+            onChange={(e) => setForm({ ...form, scholarshipType: e.target.value })}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+          >
+            {SCHOLARSHIP_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-slate-700 mb-1">Status Tag</label>
+          <select
+            value={form.statusTag}
+            onChange={(e) => setForm({ ...form, statusTag: e.target.value })}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+          >
+            {STATUS_TAGS.map((tag) => (
+              <option key={tag} value={tag}>
+                {tag}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-slate-700 mb-1">State</label>
+          <select
+            value={form.state}
+            onChange={(e) => setForm({ ...form, state: e.target.value })}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+          >
+            {STATES.map((st) => (
+              <option key={st} value={st}>
+                {st}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-slate-700 mb-1">Gender</label>
+          <select
+            value={form.gender}
+            onChange={(e) => setForm({ ...form, gender: e.target.value })}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+          >
+            {GENDERS.map((g) => (
+              <option key={g} value={g}>
+                {g}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
           <label className="block text-sm font-medium text-slate-700 mb-1">Award Amount</label>
           <input
             type="number"
@@ -131,14 +305,17 @@ export default function ScholarshipForm({ initialData, onSave, onCancel, saving 
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Minimum Marks (%)</label>
+          <label className="block text-sm font-medium text-slate-700 mb-1">
+            Minimum Percentage (%)
+          </label>
           <input
             type="number"
             required
             min="0"
             max="100"
-            value={form.minMarks}
-            onChange={(e) => setForm({ ...form, minMarks: e.target.value })}
+            step="0.1"
+            value={form.minPercentage}
+            onChange={(e) => setForm({ ...form, minPercentage: e.target.value })}
             placeholder="75"
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
           />
@@ -171,7 +348,6 @@ export default function ScholarshipForm({ initialData, onSave, onCancel, saving 
         />
       </div>
 
-      {/* Category checkboxes */}
       <div>
         <label className="block text-sm font-medium text-slate-700 mb-1">
           Eligible Categories
@@ -193,7 +369,6 @@ export default function ScholarshipForm({ initialData, onSave, onCancel, saving 
         </div>
       </div>
 
-      {/* Course checkboxes */}
       <div>
         <label className="block text-sm font-medium text-slate-700 mb-1">Eligible Courses</label>
         <div className="flex flex-wrap gap-2">
@@ -219,26 +394,46 @@ export default function ScholarshipForm({ initialData, onSave, onCancel, saving 
         </label>
         <input
           type="text"
-          value={form.requiredDocumentsText}
-          onChange={(e) => setForm({ ...form, requiredDocumentsText: e.target.value })}
+          value={form.requiredDocsText}
+          onChange={(e) => setForm({ ...form, requiredDocsText: e.target.value })}
           className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
         />
       </div>
 
-      <label className="inline-flex items-center gap-2 text-sm text-slate-700">
-        <input
-          type="checkbox"
-          checked={form.isActive}
-          onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
-        />
-        Scholarship is active and accepting applications
-      </label>
+      <div className="flex flex-wrap gap-5 text-sm text-slate-700">
+        <label className="inline-flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={form.requireDisability}
+            onChange={(e) => setForm({ ...form, requireDisability: e.target.checked })}
+          />
+          Students with disability only
+        </label>
+
+        <label className="inline-flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={form.requireFirstGen}
+            onChange={(e) => setForm({ ...form, requireFirstGen: e.target.checked })}
+          />
+          First-generation learners only
+        </label>
+
+        <label className="inline-flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={form.active}
+            onChange={(e) => setForm({ ...form, active: e.target.checked })}
+          />
+          Scholarship is active and accepting applications
+        </label>
+      </div>
 
       <div className="flex items-center gap-3 pt-2">
         <button
           type="submit"
           disabled={saving}
-          className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium disabled:opacity-60"
+          className="px-4 py-2 rounded-lg bg-blue-900 hover:bg-blue-950 text-white text-sm font-medium disabled:opacity-60"
         >
           {saving ? "Saving..." : initialData ? "Update Scholarship" : "Create Scholarship"}
         </button>
